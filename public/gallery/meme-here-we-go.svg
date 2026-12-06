@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="Funny retro sunset West Coast meme card">
+  <defs>
+    <linearGradient id="westSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3B1D5E"/>
+      <stop offset="52%" stop-color="#D95D39"/>
+      <stop offset="100%" stop-color="#F7B32B"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#westSky)"/>
+  <circle cx="320" cy="255" r="95" fill="#FFE699" opacity="0.9">
+    <animate attributeName="r" values="92;98;92" dur="3.6s" repeatCount="indefinite"/>
+  </circle>
+  <!-- Distant skyline silhouette -->
+  <path d="M0 300 L60 300 L60 245 L105 245 L105 280 L150 280 L150 220 L195 220 L195 290 L440 290 L440 235 L490 235 L490 270 L545 270 L545 215 L595 215 L595 300 L640 300 L640 400 L0 400 Z" fill="#1A0F24"/>
+  <!-- Palm tree left swaying -->
+  <g transform="translate(88 305)">
+    <animateTransform attributeName="transform" type="rotate" values="-2 0 0; 2 0 0; -2 0 0" dur="3.8s" repeatCount="indefinite"/>
+    <path d="M0 0 Q10 -75 24 -145" stroke="#12091A" stroke-width="10" fill="none"/>
+    <path d="M24 -145 Q-15 -165 -42 -140 M24 -145 Q5 -180 35 -192 M24 -145 Q62 -162 84 -136 M24 -145 Q55 -132 70 -106" stroke="#12091A" stroke-width="7" stroke-linecap="round" fill="none"/>
+  </g>
+  <!-- Palm tree right swaying -->
+  <g transform="translate(555 305)">
+    <animateTransform attributeName="transform" type="rotate" values="2 0 0; -2 0 0; 2 0 0" dur="4.2s" repeatCount="indefinite"/>
+    <path d="M0 0 Q-12 -75 -26 -145" stroke="#12091A" stroke-width="10" fill="none"/>
+    <path d="M-26 -145 Q15 -165 42 -140 M-26 -145 Q-5 -180 -35 -192 M-26 -145 Q-62 -162 -84 -136 M-26 -145 Q-55 -132 -70 -106" stroke="#12091A" stroke-width="7" stroke-linecap="round" fill="none"/>
+  </g>
+  <!-- Road perspective -->
+  <polygon points="270,300 370,300 500,400 140,400" fill="#2A1B36"/>
+  <line x1="320" y1="305" x2="320" y2="395" stroke="#F7B32B" stroke-width="4" stroke-dasharray="14 14"/>
+  <!-- Classic meme caption banner -->
+  <text x="320" y="74" text-anchor="middle" font-family="Impact, system-ui, sans-serif" font-weight="900" font-size="34" fill="#FFFFFF" stroke="#12091A" stroke-width="2" letter-spacing="1">AH, HERE WE GO AGAIN...</text>
+  <text x="320" y="365" text-anchor="middle" font-family="Impact, system-ui, sans-serif" font-weight="900" font-size="24" fill="#FFE699" stroke="#12091A" stroke-width="1.5" letter-spacing="1">JUST PRESS YES ALREADY</text>
+</svg>

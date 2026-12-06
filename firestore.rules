@@ -69,7 +69,8 @@ service cloud.firestore {
         'midnight-spark',
         'meadow-mint',
         'lavender-haze',
-        'cherry-pop'
+        'cherry-pop',
+        'monochrome'
       ];
     }
 

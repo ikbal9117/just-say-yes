@@ -5,7 +5,169 @@ export const EDITORIAL_IMAGES = {
   roses: '/src/assets/images/template_romantic_roses_1796562217081.jpg',
   confetti: '/src/assets/images/template_playful_confetti_1796562215502.jpg',
   picnic: '/src/assets/images/template_friendship_picnic_1796562217323.jpg',
+  groveCuldesac: '/src/assets/images/gallery_grove_culdesac_1796581802870.jpg',
+  westcoastHero: '/src/assets/images/gallery_westcoast_hero_1796581804069.jpg',
+  twilightHighway: '/src/assets/images/gallery_twilight_highway_1796581804490.jpg',
+  obsidianSilk: '/src/assets/images/gallery_obsidian_silk_1796581803875.jpg',
+  noirRose: '/src/assets/images/gallery_noir_rose_1796581804908.jpg',
+  memeCatSideeye: '/src/assets/images/gallery_meme_cat_sideeye_1796581804843.jpg',
 } as const;
+
+export const ANIMATED_GALLERY_MEDIA = {
+  romanticHeartbeat: '/gallery/romantic-heartbeat.svg',
+  romanticLoveLetter: '/gallery/romantic-love-letter.svg',
+  funnySweatingChoice: '/gallery/funny-sweating-choice.svg',
+  memeHereWeGo: '/gallery/meme-here-we-go.svg',
+} as const;
+
+export type MediaGalleryCategory =
+  | 'all'
+  | 'san-andreas'
+  | 'black-aesthetic'
+  | 'gifs'
+  | 'memes'
+  | 'classic';
+
+export interface MediaGalleryItem {
+  id: string;
+  label: string;
+  caption: string;
+  category: Exclude<MediaGalleryCategory, 'all'>;
+  url: string;
+  isAnimated?: boolean;
+}
+
+export const MEDIA_GALLERY_CATEGORIES: {
+  id: MediaGalleryCategory;
+  label: string;
+}[] = [
+  { id: 'all', label: 'All' },
+  { id: 'san-andreas', label: 'San Andreas' },
+  { id: 'black-aesthetic', label: 'Black Aesthetic' },
+  { id: 'gifs', label: 'Animated GIFs' },
+  { id: 'memes', label: 'Memes' },
+  { id: 'classic', label: 'Classic' },
+];
+
+export const MEDIA_GALLERY_ITEMS: MediaGalleryItem[] = [
+  {
+    id: 'sa-custom-love',
+    label: 'San Andreas',
+    caption: 'Iconic CJ romantic meme photo',
+    category: 'san-andreas',
+    url: '/assets/aistudio/logo_12_a5034486.jpeg',
+  },
+  {
+    id: 'sa-grove',
+    label: 'Grove Street Sunset',
+    caption: 'San Andreas cul-de-sac golden hour',
+    category: 'san-andreas',
+    url: EDITORIAL_IMAGES.groveCuldesac,
+  },
+  {
+    id: 'sa-cj-coupe',
+    label: 'CJ & Green Coupe',
+    caption: 'Iconic 90s West Coast character art',
+    category: 'san-andreas',
+    url: EDITORIAL_IMAGES.westcoastHero,
+  },
+  {
+    id: 'sa-highway',
+    label: 'Los Santos Twilight',
+    caption: 'Freeway skyline & retro cruiser',
+    category: 'san-andreas',
+    url: EDITORIAL_IMAGES.twilightHighway,
+  },
+  {
+    id: 'sa-here-we-go',
+    label: 'Here We Go Again',
+    caption: 'Animated West Coast sunset meme',
+    category: 'san-andreas',
+    url: ANIMATED_GALLERY_MEDIA.memeHereWeGo,
+    isAnimated: true,
+  },
+  {
+    id: 'black-obsidian',
+    label: 'Obsidian Silk Noir',
+    caption: 'Minimal matte black silk & stone',
+    category: 'black-aesthetic',
+    url: EDITORIAL_IMAGES.obsidianSilk,
+  },
+  {
+    id: 'black-rose',
+    label: 'Noir Velvet Rose',
+    caption: 'Monochrome black rose on wet slate',
+    category: 'black-aesthetic',
+    url: EDITORIAL_IMAGES.noirRose,
+  },
+  {
+    id: 'gif-heartbeat',
+    label: 'Romantic Heartbeat',
+    caption: 'Looping pulsing crimson heart',
+    category: 'gifs',
+    url: ANIMATED_GALLERY_MEDIA.romanticHeartbeat,
+    isAnimated: true,
+  },
+  {
+    id: 'gif-love-letter',
+    label: 'Floating Love Letter',
+    caption: 'Looping wax-sealed love note',
+    category: 'gifs',
+    url: ANIMATED_GALLERY_MEDIA.romanticLoveLetter,
+    isAnimated: true,
+  },
+  {
+    id: 'gif-sweating-choice',
+    label: 'Escaping NO Struggle',
+    caption: 'Funny looping YES vs NOPE animation',
+    category: 'gifs',
+    url: ANIMATED_GALLERY_MEDIA.funnySweatingChoice,
+    isAnimated: true,
+  },
+  {
+    id: 'meme-cat',
+    label: 'Suspicious Cat Side-Eye',
+    caption: 'Playful tuxedo cat reaction meme',
+    category: 'memes',
+    url: EDITORIAL_IMAGES.memeCatSideeye,
+  },
+  {
+    id: 'meme-sweat-card',
+    label: 'Daily Struggle Meme',
+    caption: 'Chasing the NOPE button loop',
+    category: 'memes',
+    url: ANIMATED_GALLERY_MEDIA.funnySweatingChoice,
+    isAnimated: true,
+  },
+  {
+    id: 'classic-envelope',
+    label: 'Wax-Sealed Letter',
+    caption: 'Blush cotton envelope & rose',
+    category: 'classic',
+    url: EDITORIAL_IMAGES.envelope,
+  },
+  {
+    id: 'classic-roses',
+    label: 'Bistro Roses',
+    caption: 'Sunlit marble table & red roses',
+    category: 'classic',
+    url: EDITORIAL_IMAGES.roses,
+  },
+  {
+    id: 'classic-confetti',
+    label: 'Ribbon & Confetti',
+    caption: 'Festive satin bow & heart sweets',
+    category: 'classic',
+    url: EDITORIAL_IMAGES.confetti,
+  },
+  {
+    id: 'classic-picnic',
+    label: 'Meadow Picnic',
+    caption: 'Summer picnic with best friends',
+    category: 'classic',
+    url: EDITORIAL_IMAGES.picnic,
+  },
+];
 
 export interface ThemePreset {
   id: ThemeId;
@@ -15,6 +177,7 @@ export interface ThemePreset {
   bgColorTo: string;
   accentColor: string;
   isDark: boolean;
+  disableAnimations?: boolean;
   cardBgClass: string;
   textPrimaryClass: string;
   textSecondaryClass: string;
@@ -106,6 +269,21 @@ export const THEME_PRESETS: ThemePreset[] = [
     textSecondaryClass: 'text-[#873440]',
     noButtonClass: 'bg-white/92 text-[#6E1F2A] border-red-200 hover:bg-red-50',
     floatingSymbols: ['🍒', '😂', '🎯', '❤️'],
+  },
+  {
+    id: 'monochrome',
+    name: 'Monochrome',
+    vibe: 'Pure B&W · Static minimal',
+    bgColorFrom: '#0A0A0A',
+    bgColorTo: '#171717',
+    accentColor: '#FFFFFF',
+    isDark: true,
+    disableAnimations: true,
+    cardBgClass: 'bg-[#121212] border-neutral-700',
+    textPrimaryClass: 'text-white',
+    textSecondaryClass: 'text-neutral-300',
+    noButtonClass: 'bg-neutral-900 text-white border-neutral-500',
+    floatingSymbols: [],
   },
 ];
 
@@ -261,14 +439,6 @@ export const INVITATION_TEMPLATES: InvitationTemplate[] = [
   },
 ];
 
-export const BUILT_IN_ARTWORK_OPTIONS = [
-  { id: 'none', label: 'No photo', url: '' },
-  { id: 'envelope', label: 'Wax-Sealed Letter', url: EDITORIAL_IMAGES.envelope },
-  { id: 'roses', label: 'Bistro Roses', url: EDITORIAL_IMAGES.roses },
-  { id: 'confetti', label: 'Ribbon & Confetti', url: EDITORIAL_IMAGES.confetti },
-  { id: 'picnic', label: 'Meadow Picnic', url: EDITORIAL_IMAGES.picnic },
-] as const;
-
 export const QUICK_EMOJIS = [
   '❤️',
   '🌹',
@@ -284,30 +454,15 @@ export const QUICK_EMOJIS = [
   '🦋',
 ];
 
-/**
- * Progressively funnier messages shown as the receiver repeatedly tries to click NO.
- */
 const ESCAPE_MESSAGE_TIERS: string[][] = [
-  // Attempts 1–3: playful warm-up
-  [
-    'Nice try! 😂',
-    'Nope, not happening!',
-    'Wrong button, buddy!',
-  ],
-  // Attempts 4–6: teasing & pleading
-  [
-    'Are you sure? 🥺',
-    'Try again! 😏',
-    'That button has trust issues now.',
-  ],
-  // Attempts 7–10: dramatic destiny
+  ['Nice try! 😂', 'Nope, not happening!', 'Wrong button, buddy!'],
+  ['Are you sure? 🥺', 'Try again! 😏', 'That button has trust issues now.'],
   [
     'You can’t escape destiny!',
     'The universe says YES!',
     'Stop chasing me! 💀',
     'My cardio is unmatched 🏃💨',
   ],
-  // Attempts 11+: hilarious surrender
   [
     'You’re really working for this NO, huh? 😂',
     'Plot twist: the NO button is an illusion.',

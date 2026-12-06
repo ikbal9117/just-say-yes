@@ -4,7 +4,8 @@ export type ThemeId =
   | 'midnight-spark'
   | 'meadow-mint'
   | 'lavender-haze'
-  | 'cherry-pop';
+  | 'cherry-pop'
+  | 'monochrome';
 
 export type TemplateId =
   | 'romantic'
@@ -105,7 +106,11 @@ export function sanitizeHexColor(value: string, fallback: string): string {
 export function sanitizeMediaUrl(value: string): string {
   const trimmed = value.trim().slice(0, BLUEPRINT_LIMITS.MEDIA_URL_MAX);
   if (!trimmed) return '';
-  if (trimmed.startsWith('/src/assets/images/')) {
+  if (
+    trimmed.startsWith('/src/assets/images/') ||
+    trimmed.startsWith('/gallery/') ||
+    trimmed.startsWith('/assets/')
+  ) {
     return trimmed;
   }
   try {
@@ -117,6 +122,19 @@ export function sanitizeMediaUrl(value: string): string {
   } catch {
     return '';
   }
+}
+
+export function getContrastTextColor(hexColor: string): '#FFFFFF' | '#0A0A0A' {
+  const clean = hexColor.replace('#', '');
+  if (clean.length !== 6) return '#FFFFFF';
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const toLinear = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  const luminance =
+    0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return luminance > 0.45 ? '#0A0A0A' : '#FFFFFF';
 }
 
 export function validateInvitationDraft(draft: InvitationDraft): string | null {

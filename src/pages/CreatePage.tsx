@@ -15,8 +15,10 @@ import {
 import { InteractiveInvitationStage } from '../components/InteractiveInvitationStage';
 import { useAuth } from '../context/AuthContext';
 import {
-  BUILT_IN_ARTWORK_OPTIONS,
   INVITATION_TEMPLATES,
+  MEDIA_GALLERY_CATEGORIES,
+  MEDIA_GALLERY_ITEMS,
+  MediaGalleryCategory,
   QUICK_EMOJIS,
   THEME_PRESETS,
 } from '../data/presets';
@@ -57,6 +59,13 @@ export function CreatePage() {
   const [publishedId, setPublishedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [fullPreviewOpen, setFullPreviewOpen] = useState(false);
+  const [galleryCategory, setGalleryCategory] =
+    useState<MediaGalleryCategory>('all');
+  const [inspectMedia, setInspectMedia] = useState<{
+    label: string;
+    caption: string;
+    url: string;
+  } | null>(null);
 
   // Load existing invitation if editing
   useEffect(() => {
@@ -670,33 +679,134 @@ export function CreatePage() {
                 </div>
               </label>
             </div>
+            {draft.themeId === 'monochrome' && (
+              <p className="text-xs text-[#65565E] bg-[#F5F5F5] border border-[#E5E5E5] rounded-xl px-3.5 py-2.5">
+                Monochrome mode uses pure black, white, and grayscale with all
+                background, transition, and button animations disabled.
+              </p>
+            )}
           </div>
 
-          {/* 5. Optional Image or GIF */}
-          <div className="space-y-3 pt-6 border-t border-[#F4ECE8]">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1B1418]">
-              <ImageIcon className="w-4 h-4 text-rose-600" />
-              <span>Optional Photo or GIF</span>
+          {/* 5. Optional Photo & GIF Gallery */}
+          <div className="space-y-3.5 pt-6 border-t border-[#F4ECE8]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#1B1418]">
+                <ImageIcon className="w-4 h-4 text-rose-600" />
+                <span>Optional Photo & GIF Gallery</span>
+              </div>
+              {draft.mediaUrl && (
+                <button
+                  type="button"
+                  onClick={() => setDraft((prev) => ({ ...prev, mediaUrl: '' }))}
+                  className="text-xs font-semibold text-[#7D6C75] hover:text-rose-700 cursor-pointer whitespace-nowrap"
+                >
+                  Remove photo
+                </button>
+              )}
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {BUILT_IN_ARTWORK_OPTIONS.map((art) => {
-                const selected = draft.mediaUrl === art.url;
+            {/* Category filter tabs */}
+            <div
+              role="tablist"
+              aria-label="Gallery categories"
+              className="flex flex-wrap items-center gap-1 p-1 bg-[#F5EEEB] rounded-xl"
+            >
+              {MEDIA_GALLERY_CATEGORIES.map((cat) => {
+                const active = galleryCategory === cat.id;
                 return (
                   <button
-                    key={art.id}
+                    key={cat.id}
                     type="button"
-                    onClick={() =>
-                      setDraft((prev) => ({ ...prev, mediaUrl: art.url }))
-                    }
-                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      selected
-                        ? 'border-rose-500 bg-rose-50 text-rose-900'
-                        : 'border-[#EFE6E2] bg-[#FDFBF9] text-[#65565E] hover:border-rose-200'
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setGalleryCategory(cat.id)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-white text-[#1B1418] shadow-xs'
+                        : 'text-[#65565E] hover:text-[#1B1418]'
                     }`}
                   >
-                    {art.label}
+                    {cat.label}
                   </button>
+                );
+              })}
+            </div>
+
+            {/* Visual HD & Animated Gallery Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+              {MEDIA_GALLERY_ITEMS.filter(
+                (item) =>
+                  galleryCategory === 'all' || item.category === galleryCategory,
+              ).map((item) => {
+                const selected = draft.mediaUrl === item.url;
+                return (
+                  <div
+                    key={item.id}
+                    className={`group rounded-xl border overflow-hidden transition-all ${
+                      selected
+                        ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                        : 'border-[#EFE6E2] bg-[#FDFBF9] hover:border-rose-300'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((prev) => ({ ...prev, mediaUrl: item.url }))
+                      }
+                      className="block w-full text-left cursor-pointer"
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-neutral-100">
+                        <img
+                          src={item.url}
+                          alt={item.label}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className={`w-full h-full object-cover ${
+                            draft.themeId === 'monochrome' ? 'grayscale' : ''
+                          }`}
+                        />
+                        {selected && (
+                          <div className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-xs">
+                            <Check className="w-3.5 h-3.5" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="px-2.5 pt-2 pb-1">
+                        <div className="text-xs font-semibold text-[#1B1418] truncate">
+                          {item.label}
+                        </div>
+                        <div className="text-[11px] text-[#7D6C75] truncate">
+                          {item.isAnimated ? 'Animated · ' : ''}
+                          {item.caption}
+                        </div>
+                      </div>
+                    </button>
+                    <div className="px-2.5 pb-2 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInspectMedia({
+                            label: item.label,
+                            caption: item.caption,
+                            url: item.url,
+                          })
+                        }
+                        className="text-[11px] font-semibold text-[#65565E] hover:text-rose-700 cursor-pointer"
+                      >
+                        Preview
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({ ...prev, mediaUrl: item.url }))
+                        }
+                        className="text-[11px] font-semibold text-rose-700 hover:text-rose-800 cursor-pointer"
+                      >
+                        {selected ? 'Selected' : 'Apply'}
+                      </button>
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -705,7 +815,11 @@ export function CreatePage() {
               type="url"
               maxLength={BLUEPRINT_LIMITS.MEDIA_URL_MAX}
               value={
-                draft.mediaUrl.startsWith('/src/assets/') ? '' : draft.mediaUrl
+                draft.mediaUrl.startsWith('/src/assets/') ||
+                draft.mediaUrl.startsWith('/gallery/') ||
+                draft.mediaUrl.startsWith('/assets/')
+                  ? ''
+                  : draft.mediaUrl
               }
               onChange={(e) =>
                 setDraft((prev) => ({ ...prev, mediaUrl: e.target.value }))
@@ -820,6 +934,62 @@ export function CreatePage() {
             secondaryActionLabel="Back to Editor"
             onSecondaryAction={() => setFullPreviewOpen(false)}
           />
+        </div>
+      )}
+
+      {/* Gallery Image / GIF Enlarged Preview Modal */}
+      {inspectMedia && (
+        <div
+          onClick={() => setInspectMedia(null)}
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-5"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-lg w-full bg-white border border-[#EFE6E2] rounded-2xl overflow-hidden shadow-xl"
+          >
+            <div className="aspect-[4/3] w-full bg-neutral-950 overflow-hidden">
+              <img
+                src={inspectMedia.url}
+                alt={inspectMedia.label}
+                referrerPolicy="no-referrer"
+                className={`w-full h-full object-cover ${
+                  draft.themeId === 'monochrome' ? 'grayscale' : ''
+                }`}
+              />
+            </div>
+            <div className="p-5 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h3 className="font-display text-lg font-semibold text-[#1B1418] truncate">
+                  {inspectMedia.label}
+                </h3>
+                <p className="text-xs text-[#65565E] truncate">
+                  {inspectMedia.caption}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setInspectMedia(null)}
+                  className="px-3.5 py-2 rounded-xl border border-[#E6D7D1] text-xs font-semibold text-[#65565E] hover:text-[#1B1418] cursor-pointer whitespace-nowrap"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft((prev) => ({
+                      ...prev,
+                      mediaUrl: inspectMedia.url,
+                    }));
+                    setInspectMedia(null);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 cursor-pointer whitespace-nowrap"
+                >
+                  Use in Invitation
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

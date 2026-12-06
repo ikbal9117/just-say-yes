@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-label="Funny animated YES vs escaping NO meme">
+  <rect width="640" height="400" fill="#FFF9F0"/>
+  <rect x="28" y="28" width="584" height="344" rx="26" fill="#FFFFFF" stroke="#1E181B" stroke-width="4"/>
+  <text x="320" y="92" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="28" fill="#1E181B">DAILY STRUGGLE</text>
+  <text x="320" y="124" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="600" font-size="16" fill="#73636B">One button cooperates. The other has legs.</text>
+  <!-- Confident YES button -->
+  <g transform="translate(120 190)">
+    <animateTransform attributeName="transform" type="translate" values="120 190; 120 184; 120 190" dur="1.4s" repeatCount="indefinite"/>
+    <rect width="175" height="72" rx="18" fill="#E11D48" stroke="#1E181B" stroke-width="3.5"/>
+    <text x="87" y="45" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="26" fill="#FFFFFF">YES</text>
+  </g>
+  <!-- Panicking escaping NO button -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="355 190; 435 148; 340 265; 445 245; 355 190" dur="2.6s" repeatCount="indefinite"/>
+    <rect width="140" height="64" rx="18" fill="#F4F1EE" stroke="#1E181B" stroke-width="3.5"/>
+    <text x="70" y="41" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="24" fill="#1E181B">NOPE</text>
+    <!-- Sweat drops -->
+    <circle cx="132" cy="-6" r="5" fill="#38BDF8"/>
+    <circle cx="146" cy="8" r="4" fill="#38BDF8"/>
+  </g>
+  <!-- Comic cursor chasing -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="415 240; 485 195; 395 310; 495 290; 415 240" dur="2.6s" begin="0.18s" repeatCount="indefinite"/>
+    <polygon points="0,0 0,34 10,25 18,38 24,35 16,22 28,22" fill="#1E181B" stroke="#FFFFFF" stroke-width="2"/>
+  </g>
+</svg>

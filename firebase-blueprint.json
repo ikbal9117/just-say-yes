@@ -57,7 +57,8 @@
             "midnight-spark",
             "meadow-mint",
             "lavender-haze",
-            "cherry-pop"
+            "cherry-pop",
+            "monochrome"
           ],
           "description": "Selected visual theme identifier."
         },
