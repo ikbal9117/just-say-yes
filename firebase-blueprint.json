@@ -1,0 +1,291 @@
+{
+  "entities": {
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Public question card metadata for a shareable Yes/No invitation. Does not contain the secret reveal message or private analytics.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique URL-safe invitation identifier."
+        },
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the creator who owns this invitation."
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The main Yes/No question displayed to the receiver."
+        },
+        "yesText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Custom label for the YES button."
+        },
+        "noText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Custom label for the escaping NO button."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Optional display name of the sender."
+        },
+        "celebrationHeadline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Celebratory headline revealed when YES is clicked."
+        },
+        "themeId": {
+          "type": "string",
+          "enum": [
+            "rose-velvet",
+            "sunlit-peach",
+            "midnight-spark",
+            "meadow-mint",
+            "lavender-haze",
+            "cherry-pop"
+          ],
+          "description": "Selected visual theme identifier."
+        },
+        "templateId": {
+          "type": "string",
+          "enum": [
+            "romantic",
+            "funny",
+            "friendship",
+            "valentine",
+            "confession",
+            "challenge",
+            "custom"
+          ],
+          "description": "Template category used to create the invitation."
+        },
+        "bgColorFrom": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Gradient start hex color."
+        },
+        "bgColorTo": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Gradient end hex color."
+        },
+        "accentColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Primary accent hex color for YES button and highlights."
+        },
+        "emoji": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16,
+          "description": "Hero emoji displayed above the question."
+        },
+        "mediaUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional image or GIF URL or built-in asset path."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the shareable invitation link is currently active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the invitation was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the invitation was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "creatorUid",
+        "question",
+        "yesText",
+        "noText",
+        "senderName",
+        "celebrationHeadline",
+        "themeId",
+        "templateId",
+        "bgColorFrom",
+        "bgColorTo",
+        "accentColor",
+        "emoji",
+        "mediaUrl",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InvitationSecret": {
+      "title": "InvitationSecret",
+      "description": "Private secret message vault unlocked only after a YES interaction is recorded or when read by the creator.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent invitation ID."
+        },
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Creator Firebase Auth UID."
+        },
+        "secretMessage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "description": "Personalized secret surprise message shown only after YES is clicked."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last secret message update."
+        }
+      },
+      "required": ["invitationId", "creatorUid", "secretMessage", "updatedAt"]
+    },
+    "InvitationSession": {
+      "title": "InvitationSession",
+      "description": "Per-visitor analytics record tracking link visit, NO button escape attempts, and YES confirmation timestamp. Readable only by the invitation creator.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Client-generated anonymous session ID."
+        },
+        "invitationId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent invitation ID."
+        },
+        "noAttempts": {
+          "type": "integer",
+          "description": "Total number of times the visitor attempted to click or tap NO (0 to 500)."
+        },
+        "saidYes": {
+          "type": "boolean",
+          "description": "Whether the visitor clicked YES. Locked permanently once true."
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop"],
+          "description": "Coarse viewport device class."
+        },
+        "visitedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial link visit."
+        },
+        "yesAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when YES was clicked, or null before YES."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last interaction update."
+        }
+      },
+      "required": [
+        "sessionId",
+        "invitationId",
+        "noAttempts",
+        "saidYes",
+        "deviceType",
+        "visitedAt",
+        "yesAt",
+        "updatedAt"
+      ]
+    },
+    "InvitationAcceptance": {
+      "title": "InvitationAcceptance",
+      "description": "Atomic unlock receipt written alongside a YES session commit to authorize reading the secret message vault.",
+      "type": "object",
+      "properties": {
+        "invitationId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent invitation ID."
+        },
+        "lastSessionId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Session ID that committed the YES interaction in the same atomic batch."
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when YES was accepted."
+        }
+      },
+      "required": ["invitationId", "lastSessionId", "acceptedAt"]
+    }
+  },
+  "firestore": {
+    "/invitations/{invitationId}": {
+      "schema": {
+        "$ref": "#/entities/Invitation"
+      },
+      "description": "Public invitation question metadata accessible by exact ID; listable and mutable only by the authenticated creator."
+    },
+    "/invitations/{invitationId}/secret/{docId}": {
+      "schema": {
+        "$ref": "#/entities/InvitationSecret"
+      },
+      "description": "Isolated secret message document (docId='reveal') readable only by creator or after an active invitation has a recorded YES acceptance."
+    },
+    "/invitations/{invitationId}/sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/InvitationSession"
+      },
+      "description": "Private creator analytics sessions storing link visits, NO escape counts, and YES timestamps."
+    },
+    "/invitations/{invitationId}/acceptances/{docId}": {
+      "schema": {
+        "$ref": "#/entities/InvitationAcceptance"
+      },
+      "description": "Atomic YES acceptance receipt (docId='unlocked') verifying YES click before secret reveal."
+    }
+  }
+}

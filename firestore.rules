@@ -1,0 +1,432 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // Global Hardened Primitives
+    // =========================================================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 6
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInvitationId(id) {
+      return id is string
+        && id.size() >= 6
+        && id.size() <= 32
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSessionId(id) {
+      return id is string
+        && id.size() >= 8
+        && id.size() <= 64
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUid(uid) {
+      return uid is string
+        && uid.size() >= 1
+        && uid.size() <= 128
+        && uid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isHexColor(val) {
+      return val is string
+        && val.size() == 7
+        && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidThemeId(val) {
+      return val is string && val in [
+        'rose-velvet',
+        'sunlit-peach',
+        'midnight-spark',
+        'meadow-mint',
+        'lavender-haze',
+        'cherry-pop'
+      ];
+    }
+
+    function isValidTemplateId(val) {
+      return val is string && val in [
+        'romantic',
+        'funny',
+        'friendship',
+        'valentine',
+        'confession',
+        'challenge',
+        'custom'
+      ];
+    }
+
+    function isValidDeviceType(val) {
+      return val is string && val in ['mobile', 'tablet', 'desktop'];
+    }
+
+    function isInvitationOwner(invitationId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/invitations/$(invitationId))
+        && get(/databases/$(database)/documents/invitations/$(invitationId)).data.creatorUid == request.auth.uid;
+    }
+
+    function isInvitationActive(invitationId) {
+      return exists(/databases/$(database)/documents/invitations/$(invitationId))
+        && get(/databases/$(database)/documents/invitations/$(invitationId)).data.isActive == true;
+    }
+
+    // =========================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================
+
+    function isValidInvitation(data) {
+      return data.keys().hasAll([
+          'id',
+          'creatorUid',
+          'question',
+          'yesText',
+          'noText',
+          'senderName',
+          'celebrationHeadline',
+          'themeId',
+          'templateId',
+          'bgColorFrom',
+          'bgColorTo',
+          'accentColor',
+          'emoji',
+          'mediaUrl',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'creatorUid',
+          'question',
+          'yesText',
+          'noText',
+          'senderName',
+          'celebrationHeadline',
+          'themeId',
+          'templateId',
+          'bgColorFrom',
+          'bgColorTo',
+          'accentColor',
+          'emoji',
+          'mediaUrl',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidInvitationId(data.id)
+        && isValidUid(data.creatorUid)
+        && data.creatorUid == request.auth.uid
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 200
+        && data.yesText is string && data.yesText.size() >= 1 && data.yesText.size() <= 40
+        && data.noText is string && data.noText.size() >= 1 && data.noText.size() <= 40
+        && data.senderName is string && data.senderName.size() <= 60
+        && data.celebrationHeadline is string && data.celebrationHeadline.size() >= 1 && data.celebrationHeadline.size() <= 120
+        && isValidThemeId(data.themeId)
+        && isValidTemplateId(data.templateId)
+        && isHexColor(data.bgColorFrom)
+        && isHexColor(data.bgColorTo)
+        && isHexColor(data.accentColor)
+        && data.emoji is string && data.emoji.size() <= 16
+        && data.mediaUrl is string && data.mediaUrl.size() <= 500
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvitationSecret(data) {
+      return data.keys().hasAll([
+          'invitationId',
+          'creatorUid',
+          'secretMessage',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'invitationId',
+          'creatorUid',
+          'secretMessage',
+          'updatedAt'
+        ])
+        && isValidInvitationId(data.invitationId)
+        && isValidUid(data.creatorUid)
+        && data.creatorUid == request.auth.uid
+        && data.secretMessage is string && data.secretMessage.size() >= 1 && data.secretMessage.size() <= 1200
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvitationSession(data) {
+      return data.keys().hasAll([
+          'sessionId',
+          'invitationId',
+          'noAttempts',
+          'saidYes',
+          'deviceType',
+          'visitedAt',
+          'yesAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sessionId',
+          'invitationId',
+          'noAttempts',
+          'saidYes',
+          'deviceType',
+          'visitedAt',
+          'yesAt',
+          'updatedAt'
+        ])
+        && isValidSessionId(data.sessionId)
+        && isValidInvitationId(data.invitationId)
+        && data.noAttempts is int && data.noAttempts >= 0 && data.noAttempts <= 500
+        && data.saidYes is bool
+        && isValidDeviceType(data.deviceType)
+        && data.visitedAt is timestamp
+        && (
+          (data.saidYes == false && data.yesAt == null) ||
+          (data.saidYes == true && data.yesAt is timestamp)
+        )
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvitationAcceptance(data) {
+      return data.keys().hasAll([
+          'invitationId',
+          'lastSessionId',
+          'acceptedAt'
+        ])
+        && data.keys().hasOnly([
+          'invitationId',
+          'lastSessionId',
+          'acceptedAt'
+        ])
+        && isValidInvitationId(data.invitationId)
+        && isValidSessionId(data.lastSessionId)
+        && data.acceptedAt is timestamp;
+    }
+
+    // =========================================================
+    // Collection 1: Public Question Cards (/invitations/{invitationId})
+    // =========================================================
+    match /invitations/{invitationId} {
+      // Single-document public read by unguessable ID (no secret message stored here)
+      allow get: if isValidInvitationId(invitationId);
+
+      // Creator-only list query enforced strictly on resource.data
+      allow list: if isVerifiedUser()
+        && existing().creatorUid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidInvitationId(invitationId)
+        && isValidInvitation(incoming())
+        && incoming().id == invitationId
+        && incoming().creatorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidInvitationId(invitationId)
+        && isValidInvitation(incoming())
+        && existing().creatorUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Pause or Resume link
+          incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt']) ||
+          // Action: Edit invitation content and theme
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'question',
+            'yesText',
+            'noText',
+            'senderName',
+            'celebrationHeadline',
+            'themeId',
+            'templateId',
+            'bgColorFrom',
+            'bgColorTo',
+            'accentColor',
+            'emoji',
+            'mediaUrl',
+            'isActive',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidInvitationId(invitationId)
+        && existing().creatorUid == request.auth.uid;
+
+      // =========================================================
+      // Subcollection 2: Isolated Secret Vault (/secret/{docId})
+      // =========================================================
+      match /secret/{docId} {
+        allow get: if isValidInvitationId(invitationId)
+          && docId == 'reveal'
+          && (
+            isInvitationOwner(invitationId) ||
+            (
+              isInvitationActive(invitationId)
+              && exists(/databases/$(database)/documents/invitations/$(invitationId)/acceptances/unlocked)
+            )
+          );
+
+        allow list: if false;
+
+        // Atomic batch creation verified via getAfter on parent invitation
+        allow create: if isVerifiedUser()
+          && isValidInvitationId(invitationId)
+          && docId == 'reveal'
+          && isValidInvitationSecret(incoming())
+          && incoming().invitationId == invitationId
+          && incoming().creatorUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/invitations/$(invitationId))
+          && getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.creatorUid == request.auth.uid;
+
+        allow update: if isVerifiedUser()
+          && isValidInvitationId(invitationId)
+          && docId == 'reveal'
+          && isValidInvitationSecret(incoming())
+          && existing().creatorUid == request.auth.uid
+          && incoming().invitationId == existing().invitationId
+          && incoming().creatorUid == existing().creatorUid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['secretMessage', 'updatedAt'])
+          && isInvitationOwner(invitationId);
+
+        allow delete: if isVerifiedUser()
+          && isValidInvitationId(invitationId)
+          && docId == 'reveal'
+          && isInvitationOwner(invitationId);
+      }
+
+      // =========================================================
+      // Subcollection 3: Private Creator Analytics (/sessions/{sessionId})
+      // =========================================================
+      match /sessions/{sessionId} {
+        allow get: if isVerifiedUser()
+          && isValidInvitationId(invitationId)
+          && isValidSessionId(sessionId)
+          && isInvitationOwner(invitationId);
+
+        allow list: if isVerifiedUser()
+          && isInvitationOwner(invitationId);
+
+        // Receivers do not need to log in to record visits or YES confirmations
+        allow create: if isValidInvitationId(invitationId)
+          && isValidSessionId(sessionId)
+          && isValidInvitationSession(incoming())
+          && incoming().sessionId == sessionId
+          && incoming().invitationId == invitationId
+          && incoming().visitedAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().saidYes == false && incoming().yesAt == null) ||
+            (incoming().saidYes == true && incoming().yesAt == request.time)
+          )
+          && isInvitationActive(invitationId);
+
+        // Terminal State Locking: once saidYes is true, no further updates are permitted
+        allow update: if isValidInvitationId(invitationId)
+          && isValidSessionId(sessionId)
+          && isValidInvitationSession(incoming())
+          && existing().saidYes == false
+          && incoming().sessionId == existing().sessionId
+          && incoming().invitationId == existing().invitationId
+          && incoming().visitedAt == existing().visitedAt
+          && incoming().deviceType == existing().deviceType
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Increment NO escape attempts count
+            (
+              incoming().saidYes == false
+              && incoming().yesAt == null
+              && incoming().noAttempts > existing().noAttempts
+              && incoming().diff(existing()).affectedKeys().hasOnly(['noAttempts', 'updatedAt'])
+            ) ||
+            // Action: Commit final YES confirmation
+            (
+              incoming().saidYes == true
+              && incoming().yesAt == request.time
+              && incoming().noAttempts >= existing().noAttempts
+              && incoming().diff(existing()).affectedKeys().hasOnly(['noAttempts', 'saidYes', 'yesAt', 'updatedAt'])
+            )
+          )
+          && isInvitationActive(invitationId);
+
+        allow delete: if isVerifiedUser()
+          && isValidInvitationId(invitationId)
+          && isValidSessionId(sessionId)
+          && isInvitationOwner(invitationId);
+      }
+
+      // =========================================================
+      // Subcollection 4: Atomic YES Acceptance Receipt (/acceptances/{docId})
+      // =========================================================
+      match /acceptances/{docId} {
+        allow get: if isVerifiedUser()
+          && isValidInvitationId(invitationId)
+          && isValidId(docId)
+          && isInvitationOwner(invitationId);
+
+        allow list: if isVerifiedUser()
+          && isInvitationOwner(invitationId);
+
+        // Atomicity Guarantee: unlock receipt can only be written in the same batch as a saidYes==true session
+        allow create: if isValidInvitationId(invitationId)
+          && docId == 'unlocked'
+          && isValidInvitationAcceptance(incoming())
+          && incoming().invitationId == invitationId
+          && incoming().acceptedAt == request.time
+          && isInvitationActive(invitationId)
+          && existsAfter(/databases/$(database)/documents/invitations/$(invitationId)/sessions/$(incoming().lastSessionId))
+          && getAfter(/databases/$(database)/documents/invitations/$(invitationId)/sessions/$(incoming().lastSessionId)).data.saidYes == true;
+
+        allow update: if isValidInvitationId(invitationId)
+          && docId == 'unlocked'
+          && isValidInvitationAcceptance(incoming())
+          && incoming().invitationId == existing().invitationId
+          && incoming().acceptedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['lastSessionId', 'acceptedAt'])
+          && isInvitationActive(invitationId)
+          && existsAfter(/databases/$(database)/documents/invitations/$(invitationId)/sessions/$(incoming().lastSessionId))
+          && getAfter(/databases/$(database)/documents/invitations/$(invitationId)/sessions/$(incoming().lastSessionId)).data.saidYes == true;
+
+        allow delete: if isVerifiedUser()
+          && isValidInvitationId(invitationId)
+          && isValidId(docId)
+          && isInvitationOwner(invitationId);
+      }
+    }
+  }
+}

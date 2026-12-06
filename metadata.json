@@ -1,0 +1,6 @@
+{
+  "name": "Just Say Yes!",
+  "description": "Create playful, romantic Yes/No invitations with an escaping NO button, custom themes, unique shareable links, secret reveal messages, and live creator analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
