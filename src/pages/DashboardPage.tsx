@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Calendar,
   Check,
   CheckCircle2,
   Clock,
@@ -17,6 +18,8 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
+import { BuyMeABurgerModal } from '../components/BuyMeABurgerModal';
+import { formatRetroDateLabel } from '../components/retro/RetroScreenPickDate';
 import { useAuth } from '../context/AuthContext';
 import {
   buildShareUrl,
@@ -27,6 +30,7 @@ import {
   setInvitationActiveStatus,
 } from '../lib/invitationsService';
 import {
+  formatRemainingTime,
   InvitationAnalyticsSummary,
   InvitationPublicRecord,
 } from '../types/invitation';
@@ -42,8 +46,18 @@ function formatDateTime(date: Date | null): string {
 }
 
 export function DashboardPage() {
-  const { user, authReady, signingIn, signInWithGoogle, signOutUser, authError } =
-    useAuth();
+  const {
+    user,
+    membership,
+    membershipPayments,
+    hasActiveMembership,
+    refreshMembership,
+    authReady,
+    signingIn,
+    signInWithGoogle,
+    signOutUser,
+    authError,
+  } = useAuth();
 
   const [invitations, setInvitations] = useState<InvitationPublicRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -58,6 +72,14 @@ export function DashboardPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
+  const [membershipModalOpen, setMembershipModalOpen] = useState(false);
+  const [membershipNote, setMembershipNote] = useState<string | undefined>(undefined);
+  const [, setNowTick] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick((t) => t + 1), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const loadDashboard = useCallback(async () => {
     if (!user) return;
@@ -151,6 +173,13 @@ export function DashboardPage() {
   };
 
   const handleCopyLink = async (id: string) => {
+    if (!hasActiveMembership) {
+      setMembershipNote(
+        'Your 7-day membership is not active. Renew for ₹10+ to copy or share invitation links. Existing shared links continue working for receivers.',
+      );
+      setMembershipModalOpen(true);
+      return;
+    }
     const url = buildShareUrl(id);
     try {
       await navigator.clipboard.writeText(url);
@@ -162,18 +191,32 @@ export function DashboardPage() {
   };
 
   const handleToggleActive = async (inv: InvitationPublicRecord) => {
+    const nextActive = !inv.isActive;
+    if (nextActive && !hasActiveMembership) {
+      setMembershipNote(
+        'An active 7-day membership (minimum ₹10) is required to activate a paused public link.',
+      );
+      setMembershipModalOpen(true);
+      return;
+    }
+
     setBusyActionId(inv.id);
     try {
-      await setInvitationActiveStatus(inv.id, !inv.isActive);
+      await setInvitationActiveStatus(inv.id, nextActive);
       setInvitations((prev) =>
         prev.map((item) =>
-          item.id === inv.id ? { ...item, isActive: !inv.isActive } : item,
+          item.id === inv.id ? { ...item, isActive: nextActive } : item,
         ),
       );
     } catch (err) {
-      setDashboardError(
-        err instanceof Error ? err.message : 'Unable to update link status.',
-      );
+      if (err instanceof Error && err.message.startsWith('MEMBERSHIP_REQUIRED:')) {
+        setMembershipNote(err.message.replace('MEMBERSHIP_REQUIRED:', '').trim());
+        setMembershipModalOpen(true);
+      } else {
+        setDashboardError(
+          err instanceof Error ? err.message : 'Unable to update link status.',
+        );
+      }
     } finally {
       setBusyActionId(null);
     }
@@ -283,8 +326,163 @@ export function DashboardPage() {
         </div>
       </div>
 
+      {/* Buy Me a Burger — 7-Day Membership Status & Payment History */}
+      <section className="mt-8 bg-white border border-[#EFE6E2] rounded-2xl p-6 sm:p-7">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-[#F4ECE8]">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#7D6C75] mb-1">
+              <span className="font-semibold text-rose-700">
+                Buy Me a Burger · 7-Day Membership
+              </span>
+              <span aria-hidden="true">·</span>
+              <span
+                className={
+                  hasActiveMembership
+                    ? 'font-semibold text-emerald-700'
+                    : membership
+                      ? 'font-semibold text-amber-700'
+                      : 'font-semibold text-[#65565E]'
+                }
+              >
+                {hasActiveMembership
+                  ? 'Active'
+                  : membership
+                    ? 'Expired'
+                    : 'Not Active'}
+              </span>
+            </div>
+            <h2 className="font-display text-2xl font-bold text-[#1B1418]">
+              {hasActiveMembership
+                ? formatRemainingTime(membership?.expiresAtMs)
+                : membership
+                  ? 'Your 7-day membership has expired'
+                  : 'Pay what you want (minimum ₹10) and unlock 7 days of membership.'}
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-[#65565E]">
+              {hasActiveMembership
+                ? 'Unlimited public invitation links unlocked. Renewing early adds +7 days directly to your current expiry.'
+                : 'Existing shared invitation links continue working. Renew manually anytime (no auto-pay) to create, activate, copy, or share links.'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => void refreshMembership()}
+              className="p-2.5 rounded-xl border border-[#E6D7D1] text-[#65565E] hover:text-[#1B1418] cursor-pointer"
+              title="Refresh membership status"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMembershipNote(undefined);
+                setMembershipModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs sm:text-sm font-semibold hover:bg-rose-700 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              🍔 {hasActiveMembership ? 'Renew Membership (+7d)' : membership ? 'Renew Membership' : 'Unlock 7-Day Membership'}
+            </button>
+          </div>
+        </div>
+
+        {/* Membership Details Grid */}
+        <div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <p className="text-xs text-[#7D6C75]">Last Amount Paid</p>
+            <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[#1B1418]">
+              {membership?.lastAmountInr ? `₹${membership.lastAmountInr}` : '—'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-[#7D6C75]">Start Date</p>
+            <p className="mt-1 font-mono text-xs sm:text-sm tabular-nums text-[#1B1418]">
+              {membership?.startsAt ? formatDateTime(membership.startsAt) : '—'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-[#7D6C75]">Expiry Date</p>
+            <p className="mt-1 font-mono text-xs sm:text-sm tabular-nums text-[#1B1418]">
+              {membership?.expiresAt ? formatDateTime(membership.expiresAt) : '—'}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-[#7D6C75]">Remaining Time</p>
+            <p className="mt-1 font-mono text-xs sm:text-sm font-semibold tabular-nums text-[#1B1418]">
+              {formatRemainingTime(membership?.expiresAtMs)}
+            </p>
+          </div>
+        </div>
+
+        {/* Payment History Table */}
+        <div className="mt-6 pt-5 border-t border-[#F4ECE8]">
+          <h3 className="text-sm font-semibold text-[#1B1418] mb-3">
+            Membership Payment History ({membershipPayments.length})
+          </h3>
+          {membershipPayments.length === 0 ? (
+            <p className="text-xs text-[#7D6C75] py-4">
+              No membership payments yet. Pay ₹10 or more via PhonePe to unlock 7
+              days of unlimited invitation links.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#EFE6E2] text-[#7D6C75]">
+                    <th className="py-2 pr-3 font-medium">Transaction ID</th>
+                    <th className="py-2 px-3 font-medium">Amount</th>
+                    <th className="py-2 px-3 font-medium">Status</th>
+                    <th className="py-2 px-3 font-medium">Verification</th>
+                    <th className="py-2 pl-3 font-medium text-right">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F4ECE8]">
+                  {membershipPayments.map((p) => (
+                    <tr key={p.id}>
+                      <td className="py-2.5 pr-3 font-mono text-[#1B1418]">
+                        <div>{p.merchantTransactionId}</div>
+                        {p.phonepeTransactionId && (
+                          <div className="text-[11px] text-[#7D6C75]">
+                            Ref: {p.phonepeTransactionId}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono font-semibold tabular-nums">
+                        ₹{p.amountInr}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono font-semibold">
+                        <span
+                          className={
+                            p.status === 'SUCCESS'
+                              ? 'text-emerald-700'
+                              : p.status === 'REFUNDED'
+                                ? 'text-amber-700'
+                                : p.status === 'FAILED'
+                                  ? 'text-rose-700'
+                                  : 'text-[#65565E]'
+                          }
+                        >
+                          {p.status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-[#65565E]">
+                        {p.verifiedByServer ? 'PhonePe Verified' : 'Awaiting Verification'}
+                      </td>
+                      <td className="py-2.5 pl-3 text-right font-mono tabular-nums text-[#65565E]">
+                        {formatDateTime(p.createdAt)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Aggregate KPI Row (clean tabular numbers, hairline borders) */}
-      <div className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-[#EFE6E2] rounded-2xl p-5">
           <p className="text-xs font-medium text-[#7D6C75]">Invitations</p>
           <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#1B1418]">
@@ -369,10 +567,18 @@ export function DashboardPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-xs text-[#7D6C75] mb-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#7D6C75] mb-1">
                         <span>{inv.isActive ? 'Active' : 'Paused'}</span>
                         <span aria-hidden="true">·</span>
                         <span>{formatDateTime(inv.createdAt)}</span>
+                        {inv.templateId === 'retro-pixel-kawaii' && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-semibold text-rose-700">
+                              Retro Date Planner
+                            </span>
+                          </>
+                        )}
                       </div>
                       <h3 className="font-display text-lg font-semibold text-[#1B1418] truncate">
                         {inv.emoji ? `${inv.emoji} ` : ''}
@@ -382,7 +588,7 @@ export function DashboardPage() {
                   </div>
 
                   <div className="mt-3 pt-3 border-t border-[#F4ECE8] flex items-center justify-between text-xs text-[#65565E]">
-                    <div className="flex items-center gap-3 font-mono tabular-nums">
+                    <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
                       <span>{stats?.totalVisits ?? 0} visits</span>
                       <span aria-hidden="true">·</span>
                       <span className="text-rose-700 font-semibold">
@@ -390,6 +596,15 @@ export function DashboardPage() {
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{stats?.totalNoEscapes ?? 0} escapes</span>
+                      {(stats?.dateResponses.length ?? 0) > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-emerald-700 font-semibold">
+                            {stats?.dateResponses.length} date plan
+                            {stats?.dateResponses.length === 1 ? '' : 's'}
+                          </span>
+                        </>
+                      )}
                     </div>
 
                     <button
@@ -589,6 +804,76 @@ export function DashboardPage() {
                 )}
               </div>
 
+              {/* Confirmed Date Plan Responses (Retro Pixel Kawaii Date Planner) */}
+              {(selectedInvitation.templateId === 'retro-pixel-kawaii' ||
+                (selectedAnalytics?.dateResponses.length ?? 0) > 0) && (
+                <div className="pt-4 border-t border-[#F4ECE8]">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-rose-600" />
+                      <h3 className="text-sm font-semibold text-[#1B1418]">
+                        Confirmed Date Plans (
+                        {selectedAnalytics?.dateResponses.length ?? 0})
+                      </h3>
+                    </div>
+                    {selectedInvitation.templateId === 'retro-pixel-kawaii' && (
+                      <span className="text-xs text-[#7D6C75]">
+                        Mode:{' '}
+                        {selectedInvitation.retroConfig?.prankMode === 'escaping-no'
+                          ? 'Escaping NO'
+                          : 'Growing YES'}
+                      </span>
+                    )}
+                  </div>
+
+                  {!selectedAnalytics ||
+                  selectedAnalytics.dateResponses.length === 0 ? (
+                    <p className="text-sm text-[#7D6C75] py-5 text-center bg-[#FDFBF9] rounded-xl border border-[#EFE6E2]">
+                      No date plan locked in yet. Once your receiver says YES and
+                      picks a date &amp; activity, their response will appear here.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {selectedAnalytics.dateResponses.map((resp) => (
+                        <div
+                          key={resp.sessionId}
+                          className="rounded-xl border border-rose-200 bg-rose-50/40 p-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-rose-200/70">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                              <CheckCircle2 className="w-4 h-4" />
+                              Accepted (YES) · {resp.confirmationStatus}
+                            </span>
+                            <span className="text-xs font-mono tabular-nums text-[#65565E]">
+                              {formatDateTime(resp.respondedAt)} ·{' '}
+                              <span className="capitalize">{resp.deviceType}</span>
+                            </span>
+                          </div>
+                          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                            <div>
+                              <p className="text-[11px] font-medium text-[#7D6C75]">
+                                Selected Date
+                              </p>
+                              <p className="mt-0.5 font-semibold text-[#1B1418]">
+                                {formatRetroDateLabel(resp.selectedDate)}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[11px] font-medium text-[#7D6C75]">
+                                Selected Activity
+                              </p>
+                              <p className="mt-0.5 font-semibold text-[#1B1418]">
+                                {resp.selectedActivity}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Visitor & Response Timeline Table */}
               <div className="pt-4 border-t border-[#F4ECE8]">
                 <h3 className="text-sm font-semibold text-[#1B1418] mb-3">
@@ -657,6 +942,11 @@ export function DashboardPage() {
           )}
         </div>
       )}
+      <BuyMeABurgerModal
+        open={membershipModalOpen}
+        onClose={() => setMembershipModalOpen(false)}
+        contextNote={membershipNote}
+      />
     </div>
   );
 }

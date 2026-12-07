@@ -51,9 +51,83 @@
   animation: floatDrift 5.5s ease-in-out infinite;
 }
 
+/* Retro Pixel Kawaii Template Utilities */
+.font-pixel {
+  font-family: "Press Start 2P", ui-monospace, monospace;
+}
+
+.font-retro {
+  font-family: "VT323", ui-monospace, monospace;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.pixel-shadow-rose {
+  box-shadow: 0 5px 0 #881337, 0 8px 0 rgba(136, 19, 55, 0.22);
+}
+
+.pixel-shadow-soft {
+  box-shadow: 0 4px 0 #be185d;
+}
+
+.pixel-card-shadow {
+  box-shadow: 6px 6px 0 #9d174d;
+}
+
+.pixel-notepad-shadow {
+  box-shadow: 6px 6px 0 rgba(88, 12, 46, 0.45);
+}
+
+@keyframes pixelTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes pixelHeartFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes pixelBadgeBob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+.animate-pixel-twinkle {
+  animation: pixelTwinkle 2.4s steps(2, end) infinite;
+}
+
+.animate-pixel-heart {
+  animation: pixelHeartFloat 3.4s ease-in-out infinite;
+}
+
+.animate-pixel-bob {
+  animation: pixelBadgeBob 1.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
-  .animate-float-drift {
+  .animate-float-drift,
+  .animate-pixel-twinkle,
+  .animate-pixel-heart,
+  .animate-pixel-bob {
     animation: none;
   }
 }

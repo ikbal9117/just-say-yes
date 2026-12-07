@@ -1,13 +1,28 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Ensure auth persistence gracefully falls back in strict iframe / private browsing contexts
+void setPersistence(auth, browserLocalPersistence).catch(() =>
+  setPersistence(auth, browserSessionPersistence).catch(() => {
+    // Keep default in-memory persistence if browser blocks all storage
+  }),
+);
 
 export enum OperationType {
   CREATE = 'create',

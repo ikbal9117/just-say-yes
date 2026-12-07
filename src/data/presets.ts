@@ -1,4 +1,10 @@
-import { InvitationDraft, TemplateId, ThemeId } from '../types/invitation';
+import {
+  InvitationDraft,
+  RetroCharacterId,
+  RetroDatePlannerConfig,
+  TemplateId,
+  ThemeId,
+} from '../types/invitation';
 
 export const EDITORIAL_IMAGES = {
   envelope: '/src/assets/images/hero_love_envelope_1796562216725.jpg',
@@ -11,7 +17,89 @@ export const EDITORIAL_IMAGES = {
   obsidianSilk: '/src/assets/images/gallery_obsidian_silk_1796581803875.jpg',
   noirRose: '/src/assets/images/gallery_noir_rose_1796581804908.jpg',
   memeCatSideeye: '/src/assets/images/gallery_meme_cat_sideeye_1796581804843.jpg',
+  pixelKawaiiCat: '/src/assets/images/pixel_kawaii_cat_1796590721346.jpg',
+  pixelKawaiiBear: '/src/assets/images/pixel_kawaii_bear_1796590720444.jpg',
+  pixelKawaiiBunny: '/src/assets/images/pixel_kawaii_bunny_1796590721967.jpg',
+  pixelKawaiiCouple: '/src/assets/images/pixel_kawaii_couple_1796590723365.jpg',
 } as const;
+
+export interface RetroPixelCharacterOption {
+  id: RetroCharacterId;
+  label: string;
+  caption: string;
+  imageUrl: string;
+  celebrateUrl: string;
+}
+
+export const RETRO_PIXEL_CHARACTERS: RetroPixelCharacterOption[] = [
+  {
+    id: 'kawaii-cat',
+    label: 'Mochi Cat',
+    caption: 'Pixel kitty holding a pink heart',
+    imageUrl: EDITORIAL_IMAGES.pixelKawaiiCat,
+    celebrateUrl: EDITORIAL_IMAGES.pixelKawaiiCouple,
+  },
+  {
+    id: 'kawaii-bear',
+    label: 'Strawberry Bear',
+    caption: 'Teddy bear with a love letter',
+    imageUrl: EDITORIAL_IMAGES.pixelKawaiiBear,
+    celebrateUrl: EDITORIAL_IMAGES.pixelKawaiiCouple,
+  },
+  {
+    id: 'kawaii-bunny',
+    label: 'Blush Bunny',
+    caption: 'Fluffy bunny with pixel flower',
+    imageUrl: EDITORIAL_IMAGES.pixelKawaiiBunny,
+    celebrateUrl: EDITORIAL_IMAGES.pixelKawaiiCouple,
+  },
+  {
+    id: 'kawaii-couple',
+    label: 'Cat & Bear Duo',
+    caption: 'Cute pixel couple celebrating',
+    imageUrl: EDITORIAL_IMAGES.pixelKawaiiCouple,
+    celebrateUrl: EDITORIAL_IMAGES.pixelKawaiiCouple,
+  },
+];
+
+export function getRetroCharacter(id?: RetroCharacterId): RetroPixelCharacterOption {
+  return (
+    RETRO_PIXEL_CHARACTERS.find((c) => c.id === id) ?? RETRO_PIXEL_CHARACTERS[0]
+  );
+}
+
+export const DEFAULT_RETRO_ACTIVITIES: string[] = [
+  'Dinner Date 🍽️',
+  'Movie Night 🎬',
+  'Coffee & Walk ☕',
+  'Ludo date 🎲',
+  'Surprise Me 🎁',
+];
+
+export const DEFAULT_RETRO_CONFIG: RetroDatePlannerConfig = {
+  prankMode: 'growing-yes',
+  characterId: 'kawaii-cat',
+  activities: [...DEFAULT_RETRO_ACTIVITIES],
+};
+
+export const RETRO_GROWING_YES_MESSAGES: string[] = [
+  'Heart broken </3',
+  'Are you sure? 🥺',
+  'Think again! 💭',
+  'Really really sure?! 😭',
+  'My pixel heart is crying 💔',
+  'Wait—look how cute YES is getting 👉💗',
+  'You are making the kitty sad 😿',
+  'Just click YES already! 🎀',
+  'Plot twist: YES is the only button left ✨',
+];
+
+export function getRetroGrowingYesMessage(attemptCount: number): string {
+  if (attemptCount <= 0) return '';
+  return RETRO_GROWING_YES_MESSAGES[
+    (attemptCount - 1) % RETRO_GROWING_YES_MESSAGES.length
+  ];
+}
 
 export const ANIMATED_GALLERY_MEDIA = {
   romanticHeartbeat: '/gallery/romantic-heartbeat.svg',
@@ -258,7 +346,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'cherry-pop',
-    name: 'Cherry Pop',
+    name: 'Funny Pop',
     vibe: 'Playful bold candy',
     bgColorFrom: '#FEF2F2',
     bgColorTo: '#FECDD3',
@@ -269,6 +357,62 @@ export const THEME_PRESETS: ThemePreset[] = [
     textSecondaryClass: 'text-[#873440]',
     noButtonClass: 'bg-white/92 text-[#6E1F2A] border-red-200 hover:bg-red-50',
     floatingSymbols: ['🍒', '😂', '🎯', '❤️'],
+  },
+  {
+    id: 'dark',
+    name: 'Dark Slate',
+    vibe: 'Deep charcoal editorial',
+    bgColorFrom: '#0F172A',
+    bgColorTo: '#1E293B',
+    accentColor: '#F43F5E',
+    isDark: true,
+    cardBgClass: 'bg-slate-900/80 border-slate-700/80',
+    textPrimaryClass: 'text-slate-50',
+    textSecondaryClass: 'text-slate-300',
+    noButtonClass: 'bg-slate-800/90 text-slate-100 border-slate-600 hover:bg-slate-700',
+    floatingSymbols: ['🌙', '✨', '❤️', '🥂'],
+  },
+  {
+    id: 'neon',
+    name: 'Neon Pulse',
+    vibe: 'Electric night glow',
+    bgColorFrom: '#09090B',
+    bgColorTo: '#1E1B4B',
+    accentColor: '#EC4899',
+    isDark: true,
+    cardBgClass: 'bg-zinc-950/80 border-pink-500/35',
+    textPrimaryClass: 'text-white',
+    textSecondaryClass: 'text-pink-200',
+    noButtonClass: 'bg-zinc-900/90 text-cyan-200 border-cyan-400/40 hover:bg-zinc-800',
+    floatingSymbols: ['⚡', '💖', '✨', '🪩'],
+  },
+  {
+    id: 'gta-san-andreas',
+    name: 'GTA San Andreas',
+    vibe: 'Golden Grove Street sunset',
+    bgColorFrom: '#2C140A',
+    bgColorTo: '#9A3412',
+    accentColor: '#16A34A',
+    isDark: true,
+    cardBgClass: 'bg-[#1D110A]/82 border-amber-400/35',
+    textPrimaryClass: 'text-amber-50',
+    textSecondaryClass: 'text-amber-200',
+    noButtonClass: 'bg-black/75 text-amber-100 border-amber-400/35 hover:bg-black/90',
+    floatingSymbols: ['🌴', '🚗', '🔥', '💚'],
+  },
+  {
+    id: 'black-aesthetic',
+    name: 'Black Aesthetic',
+    vibe: 'Matte obsidian & silver',
+    bgColorFrom: '#050505',
+    bgColorTo: '#141414',
+    accentColor: '#E5E5E5',
+    isDark: true,
+    cardBgClass: 'bg-[#0D0D0D]/88 border-neutral-800',
+    textPrimaryClass: 'text-neutral-50',
+    textSecondaryClass: 'text-neutral-400',
+    noButtonClass: 'bg-neutral-900 text-neutral-100 border-neutral-700 hover:bg-neutral-800',
+    floatingSymbols: ['🖤', '✨', '🥀', '🌙'],
   },
   {
     id: 'monochrome',
@@ -296,11 +440,41 @@ export interface InvitationTemplate {
   title: string;
   subtitle: string;
   emoji: string;
+  isSpecialInteractive?: boolean;
   previewImage?: string;
   draft: InvitationDraft;
 }
 
 export const INVITATION_TEMPLATES: InvitationTemplate[] = [
+  {
+    id: 'retro-pixel-kawaii',
+    title: 'Retro Pixel Kawaii 💗',
+    subtitle: 'Turn your YES into a cute little date plan!',
+    emoji: '💗',
+    isSpecialInteractive: true,
+    previewImage: EDITORIAL_IMAGES.pixelKawaiiCat,
+    draft: {
+      question: 'Will you go on a cute little date with me?',
+      yesText: 'YES 💗',
+      noText: 'NO :(',
+      senderName: '',
+      celebrationHeadline: "YAY! I'M SO GLAD U SAID YES!",
+      secretMessage:
+        "hey you! 💗\n\ni've been wanting to ask you this for a while.\nthank you for saying yes and picking our date plan — i genuinely can't wait to spend time with you!\n\ndress cozy, bring your cutest smile, and leave the rest to me ✨",
+      themeId: 'rose-velvet',
+      templateId: 'retro-pixel-kawaii',
+      bgColorFrom: '#FFD6E8',
+      bgColorTo: '#FF8EC4',
+      accentColor: '#E11D48',
+      emoji: '💗',
+      mediaUrl: '',
+      retroConfig: {
+        prankMode: 'growing-yes',
+        characterId: 'kawaii-cat',
+        activities: [...DEFAULT_RETRO_ACTIVITIES],
+      },
+    },
+  },
   {
     id: 'romantic',
     title: 'Romantic Date',

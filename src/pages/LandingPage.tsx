@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, BarChart3, Lock, Share2, Sparkles } from 'lucide-react';
+import { BuyMeABurgerModal } from '../components/BuyMeABurgerModal';
 import { InteractiveInvitationStage } from '../components/InteractiveInvitationStage';
 import { EDITORIAL_IMAGES, INVITATION_TEMPLATES } from '../data/presets';
 import { ThemeId } from '../types/invitation';
@@ -86,6 +87,7 @@ const DEMO_PROMPTS: DemoPrompt[] = [
 export function LandingPage() {
   const navigate = useNavigate();
   const [activeDemoId, setActiveDemoId] = useState<string>(DEMO_PROMPTS[0].id);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   const activeDemo =
     DEMO_PROMPTS.find((d) => d.id === activeDemoId) ?? DEMO_PROMPTS[0];
@@ -333,7 +335,9 @@ export function LandingPage() {
                       src={template.previewImage}
                       alt={template.title}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      className={`w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ${
+                        template.id === 'retro-pixel-kawaii' ? 'pixelated' : ''
+                      }`}
                     />
                   </div>
                 ) : (
@@ -383,7 +387,7 @@ export function LandingPage() {
             Customize your colors, buttons, and secret reveal in seconds. Generate a
             private share link and watch what happens.
           </p>
-          <div className="mt-8">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/create"
               className="inline-flex items-center gap-2.5 px-7 py-4 rounded-2xl bg-rose-600 text-white text-base font-semibold hover:bg-rose-700 transition-colors shadow-[0_14px_28px_-10px_rgba(225,29,72,0.45)] whitespace-nowrap"
@@ -391,32 +395,63 @@ export function LandingPage() {
               Create Your Link Now
               <ArrowRight className="w-4 h-4" />
             </Link>
+            <button
+              type="button"
+              onClick={() => setSupportOpen(true)}
+              className="inline-flex items-center gap-2 px-5 py-4 rounded-2xl border border-[#E6D7D1] bg-[#FDFBF9] text-sm font-semibold text-[#1B1418] hover:border-rose-300 hover:text-rose-700 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>Buy Me a Burger · 7-Day Pass 🍔</span>
+            </button>
           </div>
+          <p className="mt-3 text-xs text-[#8D7B84]">
+            Customize & preview free · Pay what you want (minimum ₹10) and unlock 7 days of membership · No auto-pay
+          </p>
         </div>
       </section>
 
       {/* Quiet Footer */}
       <footer className="border-t border-[#EFE6E2] py-10">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[#7D6C75]">
-          <span className="font-display font-bold text-[#1B1418]">
-            Just Say Yes!
-          </span>
-          <div className="flex items-center gap-6">
-            <Link to="/create" className="hover:text-[#1B1418] transition-colors">
-              Create
-            </Link>
-            <Link to="/dashboard" className="hover:text-[#1B1418] transition-colors">
-              Dashboard
-            </Link>
-            <a href="#templates" className="hover:text-[#1B1418] transition-colors">
-              Templates
-            </a>
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col gap-6 text-sm text-[#7D6C75]">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <span className="font-display font-bold text-[#1B1418]">
+              Just Say Yes!
+            </span>
+            <div className="flex flex-wrap items-center justify-center gap-6">
+              <Link to="/create" className="hover:text-[#1B1418] transition-colors">
+                Create
+              </Link>
+              <Link to="/dashboard" className="hover:text-[#1B1418] transition-colors">
+                Dashboard
+              </Link>
+              <a href="#templates" className="hover:text-[#1B1418] transition-colors">
+                Templates
+              </a>
+              <button
+                type="button"
+                onClick={() => setSupportOpen(true)}
+                className="hover:text-[#1B1418] transition-colors cursor-pointer"
+              >
+                7-Day Membership 🍔
+              </button>
+            </div>
+            <span className="text-xs">
+              Built for romantic surprises & harmless pranks.
+            </span>
           </div>
-          <span className="text-xs">
-            Built for romantic surprises & harmless pranks.
-          </span>
+
+          <div className="pt-4 border-t border-[#F4ECE8] flex items-center justify-between text-[11px] text-[#9A8A92]">
+            <span>© {new Date().getFullYear()} Just Say Yes!</span>
+            <Link
+              to="/admin/login"
+              className="hover:text-[#65565E] transition-colors"
+            >
+              Admin Login
+            </Link>
+          </div>
         </div>
       </footer>
+
+      <BuyMeABurgerModal open={supportOpen} onClose={() => setSupportOpen(false)} />
     </div>
   );
 }

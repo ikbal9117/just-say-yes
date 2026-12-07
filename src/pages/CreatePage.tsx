@@ -9,17 +9,24 @@ import {
   Image as ImageIcon,
   Lock,
   Palette,
+  Plus,
   Send,
+  Sparkles,
   X,
 } from 'lucide-react';
+import { BuyMeABurgerModal } from '../components/BuyMeABurgerModal';
 import { InteractiveInvitationStage } from '../components/InteractiveInvitationStage';
+import { RetroDatePlannerStage } from '../components/retro/RetroDatePlannerStage';
 import { useAuth } from '../context/AuthContext';
 import {
+  DEFAULT_RETRO_ACTIVITIES,
+  DEFAULT_RETRO_CONFIG,
   INVITATION_TEMPLATES,
   MEDIA_GALLERY_CATEGORIES,
   MEDIA_GALLERY_ITEMS,
   MediaGalleryCategory,
   QUICK_EMOJIS,
+  RETRO_PIXEL_CHARACTERS,
   THEME_PRESETS,
 } from '../data/presets';
 import {
@@ -30,8 +37,19 @@ import {
   updateInvitation,
 } from '../lib/invitationsService';
 import {
+  listFirestoreMediaGallery,
+  listFirestoreThemes,
+} from '../lib/platformService';
+import {
   BLUEPRINT_LIMITS,
+  CustomThemeDoc,
   InvitationDraft,
+  MediaGalleryDoc,
+  RETRO_LIMITS,
+  RetroCharacterId,
+  RetroDatePlannerConfig,
+  RetroPrankMode,
+  sanitizeRetroConfig,
   ThemeId,
   validateInvitationDraft,
 } from '../types/invitation';
@@ -39,19 +57,42 @@ import {
 export function CreatePage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, signInWithGoogle, signingIn, authError, clearAuthError } =
-    useAuth();
+  const {
+    user,
+    userProfile,
+    membership,
+    hasActiveMembership,
+    signInWithGoogle,
+    signingIn,
+    authError,
+    clearAuthError,
+  } = useAuth();
 
   const editId = searchParams.get('edit');
   const templateParam = searchParams.get('template');
 
   const initialTemplate =
     INVITATION_TEMPLATES.find((t) => t.id === templateParam) ??
+    INVITATION_TEMPLATES.find((t) => t.id === 'romantic') ??
     INVITATION_TEMPLATES[0];
 
-  const [draft, setDraft] = useState<InvitationDraft>({
-    ...initialTemplate.draft,
+  const [draft, setDraft] = useState<InvitationDraft>(() => {
+    if (!editId && !templateParam && typeof window !== 'undefined') {
+      try {
+        const saved = window.sessionStorage.getItem('jsy_create_draft_v1');
+        if (saved) {
+          return { ...initialTemplate.draft, ...(JSON.parse(saved) as Partial<InvitationDraft>) };
+        }
+      } catch {
+        // ignore storage read error
+      }
+    }
+    return { ...initialTemplate.draft };
   });
+  const [membershipModalOpen, setMembershipModalOpen] = useState(false);
+  const [membershipGateNote, setMembershipGateNote] = useState<string | undefined>(
+    undefined,
+  );
   const [editingActive, setEditingActive] = useState(true);
   const [loadingEdit, setLoadingEdit] = useState(Boolean(editId));
   const [submitting, setSubmitting] = useState(false);
@@ -66,6 +107,114 @@ export function CreatePage() {
     caption: string;
     url: string;
   } | null>(null);
+  const [remoteMedia, setRemoteMedia] = useState<MediaGalleryDoc[]>([]);
+  const [remoteThemes, setRemoteThemes] = useState<CustomThemeDoc[]>([]);
+  const [customActivityInput, setCustomActivityInput] = useState('');
+
+  const isRetroTemplate = draft.templateId === 'retro-pixel-kawaii';
+  const currentRetroConfig: RetroDatePlannerConfig = sanitizeRetroConfig(
+    draft.retroConfig ?? DEFAULT_RETRO_CONFIG,
+  );
+
+  const updateRetroConfig = (
+    updater: (prev: RetroDatePlannerConfig) => RetroDatePlannerConfig,
+  ) => {
+    setDraft((prev) => ({
+      ...prev,
+      retroConfig: updater(
+        sanitizeRetroConfig(prev.retroConfig ?? DEFAULT_RETRO_CONFIG),
+      ),
+    }));
+  };
+
+  const handleTogglePresetActivity = (label: string) => {
+    updateRetroConfig((cfg) => {
+      const exists = cfg.activities.includes(label);
+      if (exists) {
+        if (cfg.activities.length <= RETRO_LIMITS.MIN_ACTIVITIES) return cfg;
+        return {
+          ...cfg,
+          activities: cfg.activities.filter((a) => a !== label),
+        };
+      }
+      if (cfg.activities.length >= RETRO_LIMITS.MAX_ACTIVITIES) return cfg;
+      return {
+        ...cfg,
+        activities: [...cfg.activities, label],
+      };
+    });
+  };
+
+  const handleAddCustomActivity = () => {
+    const cleaned = customActivityInput
+      .trim()
+      .slice(0, RETRO_LIMITS.ACTIVITY_MAX_LEN);
+    if (!cleaned) return;
+    updateRetroConfig((cfg) => {
+      if (cfg.activities.length >= RETRO_LIMITS.MAX_ACTIVITIES) return cfg;
+      if (
+        cfg.activities.some(
+          (a) => a.toLowerCase() === cleaned.toLowerCase(),
+        )
+      ) {
+        return cfg;
+      }
+      return { ...cfg, activities: [...cfg.activities, cleaned] };
+    });
+    setCustomActivityInput('');
+  };
+
+  const handleRemoveActivity = (label: string) => {
+    updateRetroConfig((cfg) => {
+      if (cfg.activities.length <= RETRO_LIMITS.MIN_ACTIVITIES) return cfg;
+      return {
+        ...cfg,
+        activities: cfg.activities.filter((a) => a !== label),
+      };
+    });
+  };
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([listFirestoreMediaGallery(false), listFirestoreThemes(false)]).then(
+      ([mediaDocs, themeDocs]) => {
+        if (!active) return;
+        setRemoteMedia(mediaDocs);
+        setRemoteThemes(themeDocs);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allThemes = [
+    ...THEME_PRESETS,
+    ...remoteThemes
+      .filter((rt) => !THEME_PRESETS.some((bp) => bp.id === rt.id))
+      .map((rt) => ({
+        id: rt.id,
+        name: rt.name,
+        vibe: rt.vibe || 'Custom theme',
+        bgColorFrom: rt.bgColorFrom,
+        bgColorTo: rt.bgColorTo,
+        accentColor: rt.accentColor,
+        isDark: rt.isDark,
+        disableAnimations: rt.disableAnimations,
+      })),
+  ];
+
+  const allGalleryItems = [
+    ...remoteMedia.map((m) => ({
+      id: m.id,
+      label: m.title,
+      caption: m.caption || 'Admin gallery pick',
+      category: m.category,
+      url: m.url,
+      isAnimated: m.isAnimated,
+    })),
+    ...MEDIA_GALLERY_ITEMS,
+  ];
 
   // Load existing invitation if editing
   useEffect(() => {
@@ -104,6 +253,10 @@ export function CreatePage() {
           accentColor: pub.accentColor,
           emoji: pub.emoji,
           mediaUrl: pub.mediaUrl,
+          retroConfig:
+            pub.templateId === 'retro-pixel-kawaii'
+              ? sanitizeRetroConfig(pub.retroConfig)
+              : undefined,
         });
       } catch (err) {
         if (!cancelled) {
@@ -141,7 +294,7 @@ export function CreatePage() {
   };
 
   const applyTheme = (themeId: ThemeId) => {
-    const preset = THEME_PRESETS.find((t) => t.id === themeId);
+    const preset = allThemes.find((t) => t.id === themeId);
     if (!preset) return;
     setDraft((prev) => ({
       ...prev,
@@ -152,10 +305,27 @@ export function CreatePage() {
     }));
   };
 
+  // Persist unsaved creator draft in sessionStorage so returning from PhonePe checkout keeps edits
+  useEffect(() => {
+    if (editId || typeof window === 'undefined') return;
+    try {
+      window.sessionStorage.setItem('jsy_create_draft_v1', JSON.stringify(draft));
+    } catch {
+      // ignore storage quota error
+    }
+  }, [draft, editId]);
+
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     clearAuthError();
+
+    if (userProfile?.isBlocked) {
+      setFormError(
+        'Your account is currently restricted from publishing new invitations.',
+      );
+      return;
+    }
 
     const validationErr = validateInvitationDraft(draft);
     if (validationErr) {
@@ -169,6 +339,15 @@ export function CreatePage() {
       if (!activeUser) return;
     }
 
+    // Creating new public links requires an active 7-day membership (editing an already-published invite is allowed)
+    if (!editId && !hasActiveMembership) {
+      setMembershipGateNote(
+        'Your draft is saved. Unlock a 7-day membership (pay what you want, minimum ₹10) to generate and share your public link.',
+      );
+      setMembershipModalOpen(true);
+      return;
+    }
+
     setSubmitting(true);
     try {
       if (editId) {
@@ -177,10 +356,19 @@ export function CreatePage() {
       } else {
         const newId = await createInvitation(activeUser.uid, draft);
         setPublishedId(newId);
+        if (typeof window !== 'undefined') {
+          window.sessionStorage.removeItem('jsy_create_draft_v1');
+        }
       }
     } catch (err) {
       let msg = 'Could not save your invitation. Please try again.';
       if (err instanceof Error) {
+        if (err.message.startsWith('MEMBERSHIP_REQUIRED:')) {
+          setMembershipGateNote(err.message.replace('MEMBERSHIP_REQUIRED:', '').trim());
+          setMembershipModalOpen(true);
+          setSubmitting(false);
+          return;
+        }
         try {
           const parsed = JSON.parse(err.message) as { error?: string };
           msg = parsed.error || err.message;
@@ -198,6 +386,13 @@ export function CreatePage() {
 
   const handleCopyShareUrl = async () => {
     if (!shareUrl) return;
+    if (!hasActiveMembership) {
+      setMembershipGateNote(
+        'Renew your 7-day membership (minimum ₹10) to copy or share public invitation links.',
+      );
+      setMembershipModalOpen(true);
+      return;
+    }
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
@@ -245,7 +440,19 @@ export function CreatePage() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {!hasActiveMembership && (
+            <button
+              type="button"
+              onClick={() => {
+                setMembershipGateNote(undefined);
+                setMembershipModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800 hover:bg-rose-100 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              🍔 Unlock 7-Day Membership (Min ₹10)
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setFullPreviewOpen(true)}
@@ -256,6 +463,52 @@ export function CreatePage() {
           </button>
         </div>
       </div>
+
+      {/* Membership Gate Info Banner (Free customization, paid link publishing) */}
+      {!editId && !hasActiveMembership && (
+        <div className="mt-6 rounded-2xl bg-white border border-[#EFE6E2] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs sm:text-sm text-[#65565E]">
+            <strong className="text-[#1B1418]">
+              Customize & preview for free.
+            </strong>{' '}
+            Pay what you want (minimum ₹10) and unlock 7 days of membership to
+            generate and share unlimited public invitation links.
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setMembershipGateNote(undefined);
+              setMembershipModalOpen(true);
+            }}
+            className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
+          >
+            Buy Me a Burger 🍔
+          </button>
+        </div>
+      )}
+
+      {!editId && hasActiveMembership && membership?.expiresAt && (
+        <div className="mt-6 rounded-2xl bg-emerald-50/70 border border-emerald-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
+          <span>
+            <strong>7-Day Membership Active</strong> · Unlimited public links unlocked
+            until{' '}
+            <span className="font-mono">
+              {membership.expiresAt.toLocaleString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </span>
+          </span>
+          <Link
+            to="/dashboard"
+            className="font-semibold text-emerald-800 hover:underline whitespace-nowrap"
+          >
+            Manage Membership
+          </Link>
+        </div>
+      )}
 
       {/* Published Share Link Banner */}
       {publishedId && (
@@ -349,10 +602,56 @@ export function CreatePage() {
           {!editId && (
             <div>
               <label className="block text-sm font-semibold text-[#1B1418] mb-3">
-                Start from a ready-made template
+                Choose a template
               </label>
+
+              {/* Featured Special Interactive Template: Retro Pixel Kawaii */}
+              {(() => {
+                const retroTpl = INVITATION_TEMPLATES.find(
+                  (t) => t.id === 'retro-pixel-kawaii',
+                );
+                if (!retroTpl) return null;
+                const selected = draft.templateId === retroTpl.id;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate(retroTpl.id)}
+                    className={`mb-3 w-full rounded-2xl border-2 p-3.5 text-left transition-all cursor-pointer flex items-center gap-3.5 ${
+                      selected
+                        ? 'border-[#E11D48] bg-gradient-to-r from-[#FFF0F7] via-[#FFE4F2] to-[#FFF5FA] shadow-[0_4px_0_#BE185D]'
+                        : 'border-[#F9A8D4] bg-[#FFF8FB] hover:border-[#E11D48]'
+                    }`}
+                  >
+                    <div className="h-14 w-14 shrink-0 overflow-hidden border-2 border-[#9D174D] bg-[#FFE4F2]">
+                      <img
+                        src={retroTpl.previewImage}
+                        alt={retroTpl.title}
+                        referrerPolicy="no-referrer"
+                        className="pixelated h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display text-base font-bold text-[#881337]">
+                          {retroTpl.title}
+                        </span>
+                        <span className="font-pixel bg-[#E11D48] px-1.5 py-0.5 text-[8px] text-white uppercase">
+                          5-STEP DATE PLANNER
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-[#9D174D]">
+                        {retroTpl.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })()}
+
+              {/* Classic Templates */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {INVITATION_TEMPLATES.map((tpl) => {
+                {INVITATION_TEMPLATES.filter(
+                  (t) => t.id !== 'retro-pixel-kawaii',
+                ).map((tpl) => {
                   const selected = draft.templateId === tpl.id;
                   return (
                     <button
@@ -429,7 +728,9 @@ export function CreatePage() {
                   htmlFor="no-text"
                   className="block text-sm font-semibold text-[#1B1418] mb-1.5"
                 >
-                  Escaping NO Button Text
+                  {isRetroTemplate
+                    ? 'NO Button Text'
+                    : 'Escaping NO Button Text'}
                 </label>
                 <input
                   id="no-text"
@@ -440,13 +741,13 @@ export function CreatePage() {
                   onChange={(e) =>
                     setDraft((prev) => ({ ...prev, noText: e.target.value }))
                   }
-                  placeholder="NO 💀"
+                  placeholder={isRetroTemplate ? 'NO :(' : 'NO 💀'}
                   className="w-full rounded-xl border border-[#E6D7D1] bg-[#FDFBF9] px-4 py-2.5 text-sm text-[#1B1418] focus:outline-none focus:border-rose-500 focus:bg-white"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className={isRetroTemplate ? '' : 'grid grid-cols-1 sm:grid-cols-2 gap-4'}>
               <div>
                 <label
                   htmlFor="sender-name"
@@ -467,44 +768,48 @@ export function CreatePage() {
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="emoji-input"
-                  className="block text-sm font-semibold text-[#1B1418] mb-1.5"
-                >
-                  Hero Emoji
-                </label>
-                <input
-                  id="emoji-input"
-                  type="text"
-                  maxLength={BLUEPRINT_LIMITS.EMOJI_MAX}
-                  value={draft.emoji}
-                  onChange={(e) =>
-                    setDraft((prev) => ({ ...prev, emoji: e.target.value }))
-                  }
-                  placeholder="❤️"
-                  className="w-full rounded-xl border border-[#E6D7D1] bg-[#FDFBF9] px-4 py-2.5 text-sm text-[#1B1418] focus:outline-none focus:border-rose-500 focus:bg-white"
-                />
-              </div>
+              {!isRetroTemplate && (
+                <div>
+                  <label
+                    htmlFor="emoji-input"
+                    className="block text-sm font-semibold text-[#1B1418] mb-1.5"
+                  >
+                    Hero Emoji
+                  </label>
+                  <input
+                    id="emoji-input"
+                    type="text"
+                    maxLength={BLUEPRINT_LIMITS.EMOJI_MAX}
+                    value={draft.emoji}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, emoji: e.target.value }))
+                    }
+                    placeholder="❤️"
+                    className="w-full rounded-xl border border-[#E6D7D1] bg-[#FDFBF9] px-4 py-2.5 text-sm text-[#1B1418] focus:outline-none focus:border-rose-500 focus:bg-white"
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Quick Emoji Picker */}
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_EMOJIS.map((em) => (
-                <button
-                  key={em}
-                  type="button"
-                  onClick={() => setDraft((prev) => ({ ...prev, emoji: em }))}
-                  className={`w-9 h-9 rounded-lg border text-base flex items-center justify-center cursor-pointer transition-colors ${
-                    draft.emoji === em
-                      ? 'border-rose-500 bg-rose-50'
-                      : 'border-[#EFE6E2] bg-[#FDFBF9] hover:border-rose-200'
-                  }`}
-                >
-                  {em}
-                </button>
-              ))}
-            </div>
+            {/* Quick Emoji Picker (Classic templates only) */}
+            {!isRetroTemplate && (
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_EMOJIS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => setDraft((prev) => ({ ...prev, emoji: em }))}
+                    className={`w-9 h-9 rounded-lg border text-base flex items-center justify-center cursor-pointer transition-colors ${
+                      draft.emoji === em
+                        ? 'border-rose-500 bg-rose-50'
+                        : 'border-[#EFE6E2] bg-[#FDFBF9] hover:border-rose-200'
+                    }`}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 3. Secret Surprise Reveal (Unlocked only after YES) */}
@@ -544,7 +849,9 @@ export function CreatePage() {
                   htmlFor="secret-message"
                   className="text-sm font-semibold text-[#1B1418]"
                 >
-                  Secret Message
+                  {isRetroTemplate
+                    ? 'Secret Love Note (opens in love_note.txt)'
+                    : 'Secret Message'}
                 </label>
                 <span className="text-xs font-mono tabular-nums text-[#8D7B84]">
                   {draft.secretMessage.length}/
@@ -563,11 +870,206 @@ export function CreatePage() {
                     secretMessage: e.target.value,
                   }))
                 }
-                placeholder="Write your hidden date plan, sweet confession, or surprise reveal..."
+                placeholder={
+                  isRetroTemplate
+                    ? 'Write a sweet love note that unlocks as "1 NEW MESSAGE" (love_note.txt) on the final date confirmation screen...'
+                    : 'Write your hidden date plan, sweet confession, or surprise reveal...'
+                }
                 className="w-full rounded-xl border border-[#E6D7D1] bg-[#FDFBF9] px-4 py-3 text-sm text-[#1B1418] leading-relaxed focus:outline-none focus:border-rose-500 focus:bg-white"
               />
             </div>
           </div>
+
+          {/* 4. Retro Pixel Kawaii Customizer OR Classic Theme & Gallery */}
+          {isRetroTemplate ? (
+            <div className="space-y-6 pt-6 border-t border-[#F4ECE8]">
+              {/* Prank Mode Selector */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#1B1418]">
+                  <Sparkles className="w-4 h-4 text-rose-600" />
+                  <span>NO Button Prank Interaction Mode</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {(
+                    [
+                      {
+                        id: 'escaping-no' as RetroPrankMode,
+                        title: 'Mode A — Escaping NO',
+                        desc: 'Classic dodge! NO runs away on hover or tap while YES stays normal.',
+                      },
+                      {
+                        id: 'growing-yes' as RetroPrankMode,
+                        title: 'Mode B — Growing YES',
+                        desc: 'Viral Reel style! Every NO tap shows a cute message and makes YES grow bigger.',
+                      },
+                    ] as const
+                  ).map((modeOpt) => {
+                    const active = currentRetroConfig.prankMode === modeOpt.id;
+                    return (
+                      <button
+                        key={modeOpt.id}
+                        type="button"
+                        onClick={() =>
+                          updateRetroConfig((cfg) => ({
+                            ...cfg,
+                            prankMode: modeOpt.id,
+                          }))
+                        }
+                        className={`rounded-xl border-2 p-3.5 text-left transition-all cursor-pointer ${
+                          active
+                            ? 'border-rose-500 bg-rose-50/70'
+                            : 'border-[#EFE6E2] bg-[#FDFBF9] hover:border-rose-200'
+                        }`}
+                      >
+                        <div className="text-xs font-bold text-[#1B1418]">
+                          {modeOpt.title}
+                        </div>
+                        <p className="mt-1 text-xs text-[#65565E] leading-relaxed">
+                          {modeOpt.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Cute Pixel Character Picker */}
+              <div className="space-y-3 pt-4 border-t border-[#F4ECE8]">
+                <label className="block text-sm font-semibold text-[#1B1418]">
+                  Cute Pixel Character Sticker
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {RETRO_PIXEL_CHARACTERS.map((char) => {
+                    const active = currentRetroConfig.characterId === char.id;
+                    return (
+                      <button
+                        key={char.id}
+                        type="button"
+                        onClick={() =>
+                          updateRetroConfig((cfg) => ({
+                            ...cfg,
+                            characterId: char.id as RetroCharacterId,
+                          }))
+                        }
+                        className={`rounded-xl border-2 p-2 text-center transition-all cursor-pointer ${
+                          active
+                            ? 'border-rose-500 bg-rose-50/70'
+                            : 'border-[#EFE6E2] bg-[#FDFBF9] hover:border-rose-200'
+                        }`}
+                      >
+                        <div className="mx-auto h-16 w-16 overflow-hidden rounded-lg border border-rose-200 bg-[#FFE8F3]">
+                          <img
+                            src={char.imageUrl}
+                            alt={char.caption}
+                            referrerPolicy="no-referrer"
+                            className="pixelated h-full w-full object-cover"
+                          />
+                        </div>
+                        <div className="mt-1.5 text-xs font-semibold text-[#1B1418] truncate">
+                          {char.label}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Date Activity Options */}
+              <div className="space-y-3 pt-4 border-t border-[#F4ECE8]">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-semibold text-[#1B1418]">
+                    Date Activities Receiver Can Pick From
+                  </label>
+                  <span className="text-xs font-mono tabular-nums text-[#8D7B84]">
+                    {currentRetroConfig.activities.length}/{RETRO_LIMITS.MAX_ACTIVITIES}
+                  </span>
+                </div>
+
+                {/* Preset Activity Toggles */}
+                <div className="flex flex-wrap gap-2">
+                  {DEFAULT_RETRO_ACTIVITIES.map((act) => {
+                    const active = currentRetroConfig.activities.includes(act);
+                    return (
+                      <button
+                        key={act}
+                        type="button"
+                        onClick={() => handleTogglePresetActivity(act)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-rose-500 bg-rose-50 text-rose-900'
+                            : 'border-[#EFE6E2] bg-[#FDFBF9] text-[#65565E] hover:border-rose-200'
+                        }`}
+                      >
+                        {active && <Check className="w-3.5 h-3.5 text-rose-600" />}
+                        <span>{act}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Add Custom Activity */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    maxLength={RETRO_LIMITS.ACTIVITY_MAX_LEN}
+                    value={customActivityInput}
+                    onChange={(e) => setCustomActivityInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddCustomActivity();
+                      }
+                    }}
+                    placeholder="Add custom activity (e.g. Ice Cream Walk 🍦)"
+                    className="flex-1 rounded-xl border border-[#E6D7D1] bg-[#FDFBF9] px-3.5 py-2 text-sm text-[#1B1418] focus:outline-none focus:border-rose-500 focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomActivity}
+                    disabled={
+                      !customActivityInput.trim() ||
+                      currentRetroConfig.activities.length >=
+                        RETRO_LIMITS.MAX_ACTIVITIES
+                    }
+                    className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer disabled:opacity-50"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add
+                  </button>
+                </div>
+
+                {/* Selected Activities List */}
+                <div className="rounded-xl border border-[#EFE6E2] bg-[#FDFBF9] p-3">
+                  <p className="text-[11px] font-semibold text-[#7D6C75] mb-2">
+                    Active options shown on Step 4 ({currentRetroConfig.activities.length})
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {currentRetroConfig.activities.map((act) => (
+                      <span
+                        key={act}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-[#1B1418]"
+                      >
+                        <span>{act}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveActivity(act)}
+                          disabled={
+                            currentRetroConfig.activities.length <=
+                            RETRO_LIMITS.MIN_ACTIVITIES
+                          }
+                          aria-label={`Remove ${act}`}
+                          className="text-[#8D7B84] hover:text-rose-700 cursor-pointer disabled:opacity-30"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
 
           {/* 4. Theme & Custom Colors */}
           <div className="space-y-4 pt-6 border-t border-[#F4ECE8]">
@@ -577,7 +1079,7 @@ export function CreatePage() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {THEME_PRESETS.map((theme) => {
+              {allThemes.map((theme) => {
                 const selected = draft.themeId === theme.id;
                 return (
                   <button
@@ -734,7 +1236,7 @@ export function CreatePage() {
 
             {/* Visual HD & Animated Gallery Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
-              {MEDIA_GALLERY_ITEMS.filter(
+              {allGalleryItems.filter(
                 (item) =>
                   galleryCategory === 'all' || item.category === galleryCategory,
               ).map((item) => {
@@ -828,6 +1330,8 @@ export function CreatePage() {
               className="w-full rounded-xl border border-[#E6D7D1] bg-[#FDFBF9] px-4 py-2.5 text-sm text-[#1B1418] focus:outline-none focus:border-rose-500 focus:bg-white"
             />
           </div>
+          </>
+          )}
 
           {/* Errors */}
           {(formError || authError) && (
@@ -839,11 +1343,22 @@ export function CreatePage() {
             </div>
           )}
 
+          {/* Blocked Account Notice */}
+          {userProfile?.isBlocked && (
+            <div
+              role="alert"
+              className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-950"
+            >
+              Your creator account has been restricted by an administrator. You cannot
+              publish or update invitations right now.
+            </div>
+          )}
+
           {/* Submit */}
           <div className="pt-2">
             <button
               type="submit"
-              disabled={submitting || signingIn}
+              disabled={submitting || signingIn || Boolean(userProfile?.isBlocked)}
               className="w-full inline-flex items-center justify-center gap-2.5 rounded-2xl bg-rose-600 px-6 py-4 text-base font-semibold text-white hover:bg-rose-700 transition-colors shadow-[0_14px_28px_-10px_rgba(225,29,72,0.45)] cursor-pointer disabled:opacity-65"
             >
               <Send className="w-4 h-4" />
@@ -874,66 +1389,97 @@ export function CreatePage() {
               Live interactive preview
             </span>
             <span className="text-xs text-[#7D6C75]">
-              Test the escaping NO & secret reveal
+              {isRetroTemplate
+                ? 'Test all 5 date-planner screens & love_note.txt'
+                : 'Test the escaping NO & secret reveal'}
             </span>
           </div>
 
-          <InteractiveInvitationStage
-            mode="embedded"
-            question={draft.question}
-            yesText={draft.yesText}
-            noText={draft.noText}
-            senderName={draft.senderName}
-            celebrationHeadline={draft.celebrationHeadline}
-            secretMessage={draft.secretMessage}
-            themeId={draft.themeId}
-            bgColorFrom={draft.bgColorFrom}
-            bgColorTo={draft.bgColorTo}
-            accentColor={draft.accentColor}
-            emoji={draft.emoji}
-            mediaUrl={draft.mediaUrl}
-            allowReplay={true}
-            secondaryActionLabel="Open Full-Screen"
-            onSecondaryAction={() => setFullPreviewOpen(true)}
-          />
+          {isRetroTemplate ? (
+            <RetroDatePlannerStage
+              mode="embedded"
+              isPreview={true}
+              question={draft.question}
+              yesText={draft.yesText}
+              noText={draft.noText}
+              senderName={draft.senderName}
+              celebrationHeadline={draft.celebrationHeadline}
+              secretMessage={draft.secretMessage}
+              retroConfig={currentRetroConfig}
+            />
+          ) : (
+            <InteractiveInvitationStage
+              mode="embedded"
+              question={draft.question}
+              yesText={draft.yesText}
+              noText={draft.noText}
+              senderName={draft.senderName}
+              celebrationHeadline={draft.celebrationHeadline}
+              secretMessage={draft.secretMessage}
+              themeId={draft.themeId}
+              bgColorFrom={draft.bgColorFrom}
+              bgColorTo={draft.bgColorTo}
+              accentColor={draft.accentColor}
+              emoji={draft.emoji}
+              mediaUrl={draft.mediaUrl}
+              allowReplay={true}
+              secondaryActionLabel="Open Full-Screen"
+              onSecondaryAction={() => setFullPreviewOpen(true)}
+            />
+          )}
 
           <p className="text-xs text-[#7D6C75] px-1">
-            Tip: On mobile phones, tapping NO teleports it immediately to a safe spot
-            away from the question and YES button.
+            {isRetroTemplate
+              ? 'Tip: Click the step buttons at the top of the preview—or play through from YES all the way to the retro love_note.txt popup.'
+              : 'Tip: On mobile phones, tapping NO teleports it immediately to a safe spot away from the question and YES button.'}
           </p>
         </div>
       </div>
 
       {/* Full-Screen Preview Modal */}
       {fullPreviewOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs overflow-y-auto">
           <button
             type="button"
             onClick={() => setFullPreviewOpen(false)}
-            className="fixed top-5 right-5 z-50 inline-flex items-center gap-2 rounded-xl bg-[#1B1418]/85 text-white px-4 py-2 text-xs font-semibold hover:bg-[#1B1418] transition-colors cursor-pointer backdrop-blur-md"
+            className="fixed top-5 left-5 z-50 inline-flex items-center gap-2 rounded-xl bg-[#1B1418]/85 text-white px-4 py-2 text-xs font-semibold hover:bg-[#1B1418] transition-colors cursor-pointer backdrop-blur-md"
           >
             <X className="w-4 h-4" />
             Exit Preview
           </button>
 
-          <InteractiveInvitationStage
-            mode="fullscreen"
-            question={draft.question}
-            yesText={draft.yesText}
-            noText={draft.noText}
-            senderName={draft.senderName}
-            celebrationHeadline={draft.celebrationHeadline}
-            secretMessage={draft.secretMessage}
-            themeId={draft.themeId}
-            bgColorFrom={draft.bgColorFrom}
-            bgColorTo={draft.bgColorTo}
-            accentColor={draft.accentColor}
-            emoji={draft.emoji}
-            mediaUrl={draft.mediaUrl}
-            allowReplay={true}
-            secondaryActionLabel="Back to Editor"
-            onSecondaryAction={() => setFullPreviewOpen(false)}
-          />
+          {isRetroTemplate ? (
+            <RetroDatePlannerStage
+              mode="fullscreen"
+              isPreview={true}
+              question={draft.question}
+              yesText={draft.yesText}
+              noText={draft.noText}
+              senderName={draft.senderName}
+              celebrationHeadline={draft.celebrationHeadline}
+              secretMessage={draft.secretMessage}
+              retroConfig={currentRetroConfig}
+            />
+          ) : (
+            <InteractiveInvitationStage
+              mode="fullscreen"
+              question={draft.question}
+              yesText={draft.yesText}
+              noText={draft.noText}
+              senderName={draft.senderName}
+              celebrationHeadline={draft.celebrationHeadline}
+              secretMessage={draft.secretMessage}
+              themeId={draft.themeId}
+              bgColorFrom={draft.bgColorFrom}
+              bgColorTo={draft.bgColorTo}
+              accentColor={draft.accentColor}
+              emoji={draft.emoji}
+              mediaUrl={draft.mediaUrl}
+              allowReplay={true}
+              secondaryActionLabel="Back to Editor"
+              onSecondaryAction={() => setFullPreviewOpen(false)}
+            />
+          )}
         </div>
       )}
 
@@ -992,6 +1538,11 @@ export function CreatePage() {
           </div>
         </div>
       )}
+      <BuyMeABurgerModal
+        open={membershipModalOpen}
+        onClose={() => setMembershipModalOpen(false)}
+        contextNote={membershipGateNote}
+      />
     </div>
   );
 }

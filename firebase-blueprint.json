@@ -5,288 +5,341 @@
       "description": "Public question card metadata for a shareable Yes/No invitation. Does not contain the secret reveal message or private analytics.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 6,
-          "maxLength": 32,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Unique URL-safe invitation identifier."
-        },
-        "creatorUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Firebase Auth UID of the creator who owns this invitation."
-        },
-        "question": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "description": "The main Yes/No question displayed to the receiver."
-        },
-        "yesText": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40,
-          "description": "Custom label for the YES button."
-        },
-        "noText": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40,
-          "description": "Custom label for the escaping NO button."
-        },
-        "senderName": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 60,
-          "description": "Optional display name of the sender."
-        },
-        "celebrationHeadline": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "Celebratory headline revealed when YES is clicked."
-        },
-        "themeId": {
-          "type": "string",
-          "enum": [
-            "rose-velvet",
-            "sunlit-peach",
-            "midnight-spark",
-            "meadow-mint",
-            "lavender-haze",
-            "cherry-pop",
-            "monochrome"
-          ],
-          "description": "Selected visual theme identifier."
-        },
+        "id": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "yesText": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "noText": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "senderName": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "celebrationHeadline": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "themeId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "templateId": {
           "type": "string",
-          "enum": [
-            "romantic",
-            "funny",
-            "friendship",
-            "valentine",
-            "confession",
-            "challenge",
-            "custom"
-          ],
-          "description": "Template category used to create the invitation."
+          "enum": ["retro-pixel-kawaii", "romantic", "funny", "friendship", "valentine", "confession", "challenge", "custom"]
         },
-        "bgColorFrom": {
-          "type": "string",
-          "minLength": 7,
-          "maxLength": 7,
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "description": "Gradient start hex color."
+        "bgColorFrom": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "bgColorTo": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "accentColor": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "emoji": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "mediaUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "retroConfig": {
+          "type": "object",
+          "properties": {
+            "prankMode": { "type": "string", "enum": ["escaping-no", "growing-yes"] },
+            "characterId": { "type": "string", "enum": ["kawaii-cat", "kawaii-bear", "kawaii-bunny", "kawaii-couple"] },
+            "activities": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 60 },
+              "minItems": 1,
+              "maxItems": 12
+            }
+          },
+          "required": ["prankMode", "characterId", "activities"]
         },
-        "bgColorTo": {
-          "type": "string",
-          "minLength": 7,
-          "maxLength": 7,
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "description": "Gradient end hex color."
-        },
-        "accentColor": {
-          "type": "string",
-          "minLength": 7,
-          "maxLength": 7,
-          "pattern": "^#[0-9a-fA-F]{6}$",
-          "description": "Primary accent hex color for YES button and highlights."
-        },
-        "emoji": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 16,
-          "description": "Hero emoji displayed above the question."
-        },
-        "mediaUrl": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 500,
-          "description": "Optional image or GIF URL or built-in asset path."
-        },
-        "isActive": {
-          "type": "boolean",
-          "description": "Whether the shareable invitation link is currently active."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the invitation was created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the invitation was last updated."
-        }
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "id",
-        "creatorUid",
-        "question",
-        "yesText",
-        "noText",
-        "senderName",
-        "celebrationHeadline",
-        "themeId",
-        "templateId",
-        "bgColorFrom",
-        "bgColorTo",
-        "accentColor",
-        "emoji",
-        "mediaUrl",
-        "isActive",
-        "createdAt",
-        "updatedAt"
+        "id", "creatorUid", "question", "yesText", "noText", "senderName",
+        "celebrationHeadline", "themeId", "templateId", "bgColorFrom",
+        "bgColorTo", "accentColor", "emoji", "mediaUrl", "isActive", "createdAt", "updatedAt"
       ]
     },
     "InvitationSecret": {
       "title": "InvitationSecret",
-      "description": "Private secret message vault unlocked only after a YES interaction is recorded or when read by the creator.",
+      "description": "Private secret message vault unlocked only after a YES interaction is recorded or when read by the creator/admin.",
       "type": "object",
       "properties": {
-        "invitationId": {
-          "type": "string",
-          "minLength": 6,
-          "maxLength": 32,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Parent invitation ID."
-        },
-        "creatorUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Creator Firebase Auth UID."
-        },
-        "secretMessage": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1200,
-          "description": "Personalized secret surprise message shown only after YES is clicked."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of the last secret message update."
-        }
+        "invitationId": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "secretMessage": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["invitationId", "creatorUid", "secretMessage", "updatedAt"]
     },
     "InvitationSession": {
       "title": "InvitationSession",
-      "description": "Per-visitor analytics record tracking link visit, NO button escape attempts, and YES confirmation timestamp. Readable only by the invitation creator.",
+      "description": "Per-visitor analytics record tracking visits, NO escapes, and YES confirmations.",
       "type": "object",
       "properties": {
-        "sessionId": {
-          "type": "string",
-          "minLength": 8,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Client-generated anonymous session ID."
-        },
-        "invitationId": {
-          "type": "string",
-          "minLength": 6,
-          "maxLength": 32,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Parent invitation ID."
-        },
-        "noAttempts": {
-          "type": "integer",
-          "description": "Total number of times the visitor attempted to click or tap NO (0 to 500)."
-        },
-        "saidYes": {
-          "type": "boolean",
-          "description": "Whether the visitor clicked YES. Locked permanently once true."
-        },
-        "deviceType": {
-          "type": "string",
-          "enum": ["mobile", "tablet", "desktop"],
-          "description": "Coarse viewport device class."
-        },
-        "visitedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of initial link visit."
-        },
-        "yesAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when YES was clicked, or null before YES."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of last interaction update."
-        }
+        "sessionId": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invitationId": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noAttempts": { "type": "integer" },
+        "saidYes": { "type": "boolean" },
+        "deviceType": { "type": "string", "enum": ["mobile", "tablet", "desktop"] },
+        "visitedAt": { "type": "string", "format": "date-time" },
+        "yesAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "sessionId",
-        "invitationId",
-        "noAttempts",
-        "saidYes",
-        "deviceType",
-        "visitedAt",
-        "yesAt",
-        "updatedAt"
-      ]
+      "required": ["sessionId", "invitationId", "noAttempts", "saidYes", "deviceType", "visitedAt", "yesAt", "updatedAt"]
     },
     "InvitationAcceptance": {
       "title": "InvitationAcceptance",
       "description": "Atomic unlock receipt written alongside a YES session commit to authorize reading the secret message vault.",
       "type": "object",
       "properties": {
-        "invitationId": {
-          "type": "string",
-          "minLength": 6,
-          "maxLength": 32,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Parent invitation ID."
-        },
-        "lastSessionId": {
-          "type": "string",
-          "minLength": 8,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Session ID that committed the YES interaction in the same atomic batch."
-        },
-        "acceptedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when YES was accepted."
-        }
+        "invitationId": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lastSessionId": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "acceptedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["invitationId", "lastSessionId", "acceptedAt"]
+    },
+    "DatePlanResponse": {
+      "title": "DatePlanResponse",
+      "description": "Receiver's confirmed Retro Pixel Kawaii date plan selection (date, activity, confirmation status, response time) keyed by sessionId.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invitationId": { "type": "string", "minLength": 6, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "saidYes": { "type": "boolean" },
+        "selectedDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "selectedActivity": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "confirmationStatus": { "type": "string", "enum": ["CONFIRMED"] },
+        "deviceType": { "type": "string", "enum": ["mobile", "tablet", "desktop"] },
+        "respondedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sessionId", "invitationId", "creatorUid", "saidYes",
+        "selectedDate", "selectedActivity", "confirmationStatus",
+        "deviceType", "respondedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated creator profile record containing registration metadata, device/platform, and admin moderation status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "deviceType": { "type": "string", "enum": ["mobile", "tablet", "desktop"] },
+        "platform": { "type": "string", "maxLength": 40 },
+        "isBlocked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "deviceType", "platform", "isBlocked", "createdAt", "lastActiveAt"]
+    },
+    "MediaGalleryItem": {
+      "title": "MediaGalleryItem",
+      "description": "Admin-managed HD photo or GIF entry available in the Creator Studio gallery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "caption": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "enum": ["san-andreas", "black-aesthetic", "gifs", "memes", "classic"] },
+        "url": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "storagePath": { "type": "string", "maxLength": 240 },
+        "isAnimated": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "caption", "category", "url", "storagePath", "isAnimated", "enabled", "createdAt", "updatedAt"]
+    },
+    "CustomTheme": {
+      "title": "CustomTheme",
+      "description": "Admin-created custom visual theme preset for invitations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "vibe": { "type": "string", "maxLength": 100 },
+        "bgColorFrom": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "bgColorTo": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "isDark": { "type": "boolean" },
+        "disableAnimations": { "type": "boolean" },
+        "backgroundUrl": { "type": "string", "maxLength": 500 },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "vibe", "bgColorFrom", "bgColorTo", "accentColor", "isDark", "disableAnimations", "backgroundUrl", "enabled", "updatedAt"]
+    },
+    "AbuseReport": {
+      "title": "AbuseReport",
+      "description": "Publicly submitted moderation report for an invitation or user, readable and actionable only by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "targetType": { "type": "string", "enum": ["invitation", "user"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "details": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved", "dismissed"] },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetType", "targetId", "reason", "details", "status", "reviewedBy", "createdAt", "updatedAt"]
+    },
+    "SupportPayment": {
+      "title": "SupportPayment",
+      "description": "One-time Buy Me a Burger PhonePe support contribution record. Readable only by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "merchantTransactionId": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "phonepeTransactionId": { "type": "string", "maxLength": 80 },
+        "amountInr": { "type": "integer" },
+        "supporterName": { "type": "string", "maxLength": 60 },
+        "message": { "type": "string", "maxLength": 280 },
+        "status": { "type": "string", "enum": ["PENDING", "SUCCESS", "FAILED", "REFUNDED"] },
+        "verifiedByServer": { "type": "boolean" },
+        "refundNote": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "merchantTransactionId", "phonepeTransactionId", "amountInr", "supporterName", "message", "status", "verifiedByServer", "refundNote", "createdAt", "updatedAt"]
+    },
+    "UserMembership": {
+      "title": "UserMembership",
+      "description": "Server-verified 7-day Buy Me a Burger membership state per user, keyed by uid.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "userName": { "type": "string", "maxLength": 80 },
+        "startsAtMs": { "type": "integer" },
+        "expiresAtMs": { "type": "integer" },
+        "lastAmountInr": { "type": "integer" },
+        "totalPaidInr": { "type": "integer" },
+        "renewalCount": { "type": "integer" },
+        "lastTransactionId": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "verificationHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[0-9a-f]{64}$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "userEmail", "userName", "startsAtMs", "expiresAtMs",
+        "lastAmountInr", "totalPaidInr", "renewalCount", "lastTransactionId",
+        "verificationHash", "updatedAt"
+      ]
+    },
+    "MembershipPayment": {
+      "title": "MembershipPayment",
+      "description": "PhonePe payment transaction record for Buy Me a Burger 7-day membership.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "merchantTransactionId": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "phonepeTransactionId": { "type": "string", "maxLength": 80 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "userName": { "type": "string", "maxLength": 80 },
+        "amountInr": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "SUCCESS", "FAILED", "REFUNDED"] },
+        "verifiedByServer": { "type": "boolean" },
+        "membershipApplied": { "type": "boolean" },
+        "periodStartMs": { "type": "integer" },
+        "periodEndMs": { "type": "integer" },
+        "verificationHash": { "type": "string", "maxLength": 64 },
+        "refundNote": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "merchantTransactionId", "phonepeTransactionId", "uid",
+        "userEmail", "userName", "amountInr", "status", "verifiedByServer",
+        "membershipApplied", "periodStartMs", "periodEndMs",
+        "verificationHash", "refundNote", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminActivityLog": {
+      "title": "AdminActivityLog",
+      "description": "Immutable administrative audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "actionType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "targetType": { "type": "string", "maxLength": 40 },
+        "targetId": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actionType", "actorUid", "actorEmail", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Global site configuration document stored at websiteSettings/global.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "tagline": { "type": "string", "maxLength": 140 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 260 },
+        "enableSupportWidget": { "type": "boolean" },
+        "enablePublicReports": { "type": "boolean" },
+        "enableGallery": { "type": "boolean" },
+        "defaultThemeId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "updatedBy": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteName", "tagline", "logoUrl", "maintenanceMode", "maintenanceMessage", "enableSupportWidget", "enablePublicReports", "enableGallery", "defaultThemeId", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
     "/invitations/{invitationId}": {
-      "schema": {
-        "$ref": "#/entities/Invitation"
-      },
-      "description": "Public invitation question metadata accessible by exact ID; listable and mutable only by the authenticated creator."
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Public invitation question metadata accessible by exact ID; listable and mutable by creator or admin."
     },
     "/invitations/{invitationId}/secret/{docId}": {
-      "schema": {
-        "$ref": "#/entities/InvitationSecret"
-      },
-      "description": "Isolated secret message document (docId='reveal') readable only by creator or after an active invitation has a recorded YES acceptance."
+      "schema": { "$ref": "#/entities/InvitationSecret" },
+      "description": "Isolated secret message document (docId='reveal') readable by creator, admin, or after YES acceptance."
     },
     "/invitations/{invitationId}/sessions/{sessionId}": {
-      "schema": {
-        "$ref": "#/entities/InvitationSession"
-      },
-      "description": "Private creator analytics sessions storing link visits, NO escape counts, and YES timestamps."
+      "schema": { "$ref": "#/entities/InvitationSession" },
+      "description": "Analytics sessions storing link visits, NO escapes, and YES timestamps."
     },
     "/invitations/{invitationId}/acceptances/{docId}": {
-      "schema": {
-        "$ref": "#/entities/InvitationAcceptance"
-      },
-      "description": "Atomic YES acceptance receipt (docId='unlocked') verifying YES click before secret reveal."
+      "schema": { "$ref": "#/entities/InvitationAcceptance" },
+      "description": "Atomic YES acceptance receipt (docId='unlocked')."
+    },
+    "/invitations/{invitationId}/dateResponses/{sessionId}": {
+      "schema": { "$ref": "#/entities/DatePlanResponse" },
+      "description": "Create-only confirmed date plan responses from Retro Pixel Kawaii invitations, readable only by creator or admin."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Creator account profiles synced on sign-in. Owner reads/updates non-privileged fields; admin reads/lists and controls isBlocked."
+    },
+    "/mediaGallery/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaGalleryItem" },
+      "description": "Admin-managed HD photos and GIFs displayed in the Creator Studio gallery."
+    },
+    "/themes/{themeId}": {
+      "schema": { "$ref": "#/entities/CustomTheme" },
+      "description": "Admin-managed custom invitation themes."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AbuseReport" },
+      "description": "Abuse reports submitted from public invitation links; readable and actionable only by admins."
+    },
+    "/supportPayments/{txnId}": {
+      "schema": { "$ref": "#/entities/SupportPayment" },
+      "description": "Legacy voluntary one-time PhonePe support transactions; never publicly readable."
+    },
+    "/memberships/{uid}": {
+      "schema": { "$ref": "#/entities/UserMembership" },
+      "description": "Active and expired 7-day Buy Me a Burger memberships keyed by user UID; readable by owner or admin."
+    },
+    "/membershipPayments/{txnId}": {
+      "schema": { "$ref": "#/entities/MembershipPayment" },
+      "description": "PhonePe 7-day membership payment transactions with server verification status and refund tracking."
+    },
+    "/adminActivityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminActivityLog" },
+      "description": "Immutable admin audit log entries."
+    },
+    "/websiteSettings/{docId}": {
+      "schema": { "$ref": "#/entities/WebsiteSettings" },
+      "description": "Global site branding, feature toggles, and maintenance mode configuration (docId='global')."
     }
   }
 }

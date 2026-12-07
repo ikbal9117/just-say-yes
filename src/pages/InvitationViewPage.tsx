@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Heart, HeartCrack, Lock } from 'lucide-react';
+import { Flag, Heart, HeartCrack, Lock, X } from 'lucide-react';
 import { InteractiveInvitationStage } from '../components/InteractiveInvitationStage';
+import { RetroDatePlannerStage } from '../components/retro/RetroDatePlannerStage';
 import {
   commitYesAndRevealSecret,
   getOrCreateVisitorSessionId,
   getPublicInvitation,
   recordSessionVisit,
+  submitDatePlanResponse,
   syncSessionNoAttempts,
 } from '../lib/invitationsService';
+import { submitAbuseReport } from '../lib/platformService';
 import { InvitationPublicRecord } from '../types/invitation';
 
 export function InvitationViewPage() {
@@ -22,6 +25,11 @@ export function InvitationViewPage() {
     'loading' | 'ready' | 'not_found' | 'expired' | 'error'
   >('loading');
   const [errorMessage, setErrorMessage] = useState('');
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('Harassment or spam');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportSent, setReportSent] = useState(false);
+  const [reportSubmitting, setReportSubmitting] = useState(false);
 
   const sessionIdRef = useRef<string>('');
   const sessionCreatedRef = useRef<boolean>(false);
@@ -135,6 +143,43 @@ export function InvitationViewPage() {
     [invitation],
   );
 
+  // Persist confirmed Retro Pixel Kawaii date plan to Firestore
+  const handleConfirmDatePlan = useCallback(
+    async (selection: { selectedDate: string; selectedActivity: string }) => {
+      if (!invitation) return;
+      const sid =
+        sessionIdRef.current ||
+        getOrCreateVisitorSessionId(invitation.id).sessionId;
+      sessionIdRef.current = sid;
+
+      await submitDatePlanResponse({
+        invitationId: invitation.id,
+        creatorUid: invitation.creatorUid,
+        sessionId: sid,
+        selectedDate: selection.selectedDate,
+        selectedActivity: selection.selectedActivity,
+      });
+    },
+    [invitation],
+  );
+
+  const handleSubmitReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!invitation || reportSubmitting) return;
+    setReportSubmitting(true);
+    try {
+      await submitAbuseReport({
+        targetType: 'invitation',
+        targetId: invitation.id,
+        reason: reportReason,
+        details: reportDetails,
+      });
+      setReportSent(true);
+    } finally {
+      setReportSubmitting(false);
+    }
+  };
+
   if (status === 'loading') {
     return (
       <div className="min-h-dvh bg-[#FFF5F7] flex flex-col items-center justify-center p-6 text-center">
@@ -219,24 +264,132 @@ export function InvitationViewPage() {
 
   return (
     <main className="relative min-h-dvh w-full">
-      <InteractiveInvitationStage
-        mode="fullscreen"
-        question={invitation.question}
-        yesText={invitation.yesText}
-        noText={invitation.noText}
-        senderName={invitation.senderName}
-        celebrationHeadline={invitation.celebrationHeadline}
-        themeId={invitation.themeId}
-        bgColorFrom={invitation.bgColorFrom}
-        bgColorTo={invitation.bgColorTo}
-        accentColor={invitation.accentColor}
-        emoji={invitation.emoji}
-        mediaUrl={invitation.mediaUrl}
-        onNoEscape={handleNoEscape}
-        onYesClick={handleYesClick}
-        secondaryActionLabel="Create Your Own Question"
-        onSecondaryAction={() => navigate('/create')}
-      />
+      {invitation.templateId === 'retro-pixel-kawaii' ? (
+        <RetroDatePlannerStage
+          mode="fullscreen"
+          invitationId={invitation.id}
+          question={invitation.question}
+          yesText={invitation.yesText}
+          noText={invitation.noText}
+          senderName={invitation.senderName}
+          celebrationHeadline={invitation.celebrationHeadline}
+          retroConfig={invitation.retroConfig}
+          onNoEscape={handleNoEscape}
+          onYesClick={handleYesClick}
+          onConfirmDatePlan={handleConfirmDatePlan}
+        />
+      ) : (
+        <InteractiveInvitationStage
+          mode="fullscreen"
+          question={invitation.question}
+          yesText={invitation.yesText}
+          noText={invitation.noText}
+          senderName={invitation.senderName}
+          celebrationHeadline={invitation.celebrationHeadline}
+          themeId={invitation.themeId}
+          bgColorFrom={invitation.bgColorFrom}
+          bgColorTo={invitation.bgColorTo}
+          accentColor={invitation.accentColor}
+          emoji={invitation.emoji}
+          mediaUrl={invitation.mediaUrl}
+          onNoEscape={handleNoEscape}
+          onYesClick={handleYesClick}
+          secondaryActionLabel="Create Your Own Question"
+          onSecondaryAction={() => navigate('/create')}
+        />
+      )}
+
+      {/* Unobtrusive abuse report button */}
+      <button
+        type="button"
+        onClick={() => {
+          setReportSent(false);
+          setReportOpen(true);
+        }}
+        aria-label="Report inappropriate invitation"
+        className="fixed bottom-3 right-3 z-40 inline-flex items-center gap-1 rounded-lg bg-black/25 px-2.5 py-1.5 text-[11px] font-medium text-white/85 hover:bg-black/45 cursor-pointer backdrop-blur-xs"
+      >
+        <Flag className="w-3 h-3" />
+        <span>Report</span>
+      </button>
+
+      {reportOpen && (
+        <div
+          onClick={() => setReportOpen(false)}
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white border border-[#EFE6E2] rounded-2xl p-6"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-display text-xl font-bold text-[#1B1418]">
+                Report Invitation
+              </h2>
+              <button
+                type="button"
+                onClick={() => setReportOpen(false)}
+                className="p-1.5 rounded-lg text-[#65565E] hover:bg-neutral-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {reportSent ? (
+              <div className="py-4 text-sm text-[#1B1418]">
+                Thank you. This report has been sent to our moderation queue for
+                review.
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitReport} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1B1418] mb-1">
+                    Reason
+                  </label>
+                  <select
+                    value={reportReason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                    className="w-full rounded-xl border border-[#E6D7D1] bg-[#FDFBF9] px-3 py-2 text-sm text-[#1B1418]"
+                  >
+                    <option>Harassment or spam</option>
+                    <option>Inappropriate content</option>
+                    <option>Phishing or suspicious link</option>
+                    <option>Other abuse</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#1B1418] mb-1">
+                    Details (optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    maxLength={500}
+                    value={reportDetails}
+                    onChange={(e) => setReportDetails(e.target.value)}
+                    placeholder="Tell us what looks wrong..."
+                    className="w-full rounded-xl border border-[#E6D7D1] bg-[#FDFBF9] px-3 py-2 text-sm text-[#1B1418]"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-[#E6D7D1] text-xs font-semibold text-[#65565E] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={reportSubmitting}
+                    className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 cursor-pointer disabled:opacity-60"
+                  >
+                    {reportSubmitting ? 'Submitting...' : 'Submit Report'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

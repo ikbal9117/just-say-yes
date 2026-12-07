@@ -28,6 +28,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'hatkeboyzktr012@gmail.com'
+      );
+    }
+
     function isValidId(id) {
       return id is string
         && id.size() >= 6
@@ -63,19 +70,15 @@ service cloud.firestore {
     }
 
     function isValidThemeId(val) {
-      return val is string && val in [
-        'rose-velvet',
-        'sunlit-peach',
-        'midnight-spark',
-        'meadow-mint',
-        'lavender-haze',
-        'cherry-pop',
-        'monochrome'
-      ];
+      return val is string
+        && val.size() >= 2
+        && val.size() <= 40
+        && val.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidTemplateId(val) {
       return val is string && val in [
+        'retro-pixel-kawaii',
         'romantic',
         'funny',
         'friendship',
@@ -86,8 +89,37 @@ service cloud.firestore {
       ];
     }
 
+    function isValidRetroConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll(['prankMode', 'characterId', 'activities'])
+        && cfg.keys().hasOnly(['prankMode', 'characterId', 'activities'])
+        && cfg.prankMode is string && cfg.prankMode in ['escaping-no', 'growing-yes']
+        && cfg.characterId is string && cfg.characterId in [
+          'kawaii-cat',
+          'kawaii-bear',
+          'kawaii-bunny',
+          'kawaii-couple'
+        ]
+        && cfg.activities is list
+        && cfg.activities.size() >= 1
+        && cfg.activities.size() <= 12
+        && cfg.activities[0] is string
+        && cfg.activities[0].size() >= 1
+        && cfg.activities[0].size() <= 60;
+    }
+
     function isValidDeviceType(val) {
       return val is string && val in ['mobile', 'tablet', 'desktop'];
+    }
+
+    function isValidMediaCategory(val) {
+      return val is string && val in [
+        'san-andreas',
+        'black-aesthetic',
+        'gifs',
+        'memes',
+        'classic'
+      ];
     }
 
     function isInvitationOwner(invitationId) {
@@ -101,52 +133,41 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/invitations/$(invitationId)).data.isActive == true;
     }
 
+    function isNotBlockedCreator() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isBlocked == false;
+    }
+
+    function isSha256Hex(val) {
+      return val is string
+        && val.size() == 64
+        && val.matches('^[0-9a-f]{64}$');
+    }
+
+    function hasActiveMembership(uid) {
+      return exists(/databases/$(database)/documents/memberships/$(uid))
+        && get(/databases/$(database)/documents/memberships/$(uid)).data.expiresAtMs > request.time.toMillis();
+    }
+
     // =========================================================
     // Entity Validation Blueprints (Anti-Update-Gap)
     // =========================================================
 
     function isValidInvitation(data) {
       return data.keys().hasAll([
-          'id',
-          'creatorUid',
-          'question',
-          'yesText',
-          'noText',
-          'senderName',
-          'celebrationHeadline',
-          'themeId',
-          'templateId',
-          'bgColorFrom',
-          'bgColorTo',
-          'accentColor',
-          'emoji',
-          'mediaUrl',
-          'isActive',
-          'createdAt',
-          'updatedAt'
+          'id', 'creatorUid', 'question', 'yesText', 'noText', 'senderName',
+          'celebrationHeadline', 'themeId', 'templateId', 'bgColorFrom',
+          'bgColorTo', 'accentColor', 'emoji', 'mediaUrl', 'isActive',
+          'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id',
-          'creatorUid',
-          'question',
-          'yesText',
-          'noText',
-          'senderName',
-          'celebrationHeadline',
-          'themeId',
-          'templateId',
-          'bgColorFrom',
-          'bgColorTo',
-          'accentColor',
-          'emoji',
-          'mediaUrl',
-          'isActive',
-          'createdAt',
-          'updatedAt'
+          'id', 'creatorUid', 'question', 'yesText', 'noText', 'senderName',
+          'celebrationHeadline', 'themeId', 'templateId', 'bgColorFrom',
+          'bgColorTo', 'accentColor', 'emoji', 'mediaUrl', 'retroConfig',
+          'isActive', 'createdAt', 'updatedAt'
         ])
         && isValidInvitationId(data.id)
         && isValidUid(data.creatorUid)
-        && data.creatorUid == request.auth.uid
         && data.question is string && data.question.size() >= 1 && data.question.size() <= 200
         && data.yesText is string && data.yesText.size() >= 1 && data.yesText.size() <= 40
         && data.noText is string && data.noText.size() >= 1 && data.noText.size() <= 40
@@ -159,51 +180,29 @@ service cloud.firestore {
         && isHexColor(data.accentColor)
         && data.emoji is string && data.emoji.size() <= 16
         && data.mediaUrl is string && data.mediaUrl.size() <= 500
+        && (!('retroConfig' in data) || isValidRetroConfig(data.retroConfig))
         && data.isActive is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidInvitationSecret(data) {
-      return data.keys().hasAll([
-          'invitationId',
-          'creatorUid',
-          'secretMessage',
-          'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'invitationId',
-          'creatorUid',
-          'secretMessage',
-          'updatedAt'
-        ])
+      return data.keys().hasAll(['invitationId', 'creatorUid', 'secretMessage', 'updatedAt'])
+        && data.keys().hasOnly(['invitationId', 'creatorUid', 'secretMessage', 'updatedAt'])
         && isValidInvitationId(data.invitationId)
         && isValidUid(data.creatorUid)
-        && data.creatorUid == request.auth.uid
         && data.secretMessage is string && data.secretMessage.size() >= 1 && data.secretMessage.size() <= 1200
         && data.updatedAt is timestamp;
     }
 
     function isValidInvitationSession(data) {
       return data.keys().hasAll([
-          'sessionId',
-          'invitationId',
-          'noAttempts',
-          'saidYes',
-          'deviceType',
-          'visitedAt',
-          'yesAt',
-          'updatedAt'
+          'sessionId', 'invitationId', 'noAttempts', 'saidYes',
+          'deviceType', 'visitedAt', 'yesAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'sessionId',
-          'invitationId',
-          'noAttempts',
-          'saidYes',
-          'deviceType',
-          'visitedAt',
-          'yesAt',
-          'updatedAt'
+          'sessionId', 'invitationId', 'noAttempts', 'saidYes',
+          'deviceType', 'visitedAt', 'yesAt', 'updatedAt'
         ])
         && isValidSessionId(data.sessionId)
         && isValidInvitationId(data.invitationId)
@@ -219,33 +218,255 @@ service cloud.firestore {
     }
 
     function isValidInvitationAcceptance(data) {
-      return data.keys().hasAll([
-          'invitationId',
-          'lastSessionId',
-          'acceptedAt'
-        ])
-        && data.keys().hasOnly([
-          'invitationId',
-          'lastSessionId',
-          'acceptedAt'
-        ])
+      return data.keys().hasAll(['invitationId', 'lastSessionId', 'acceptedAt'])
+        && data.keys().hasOnly(['invitationId', 'lastSessionId', 'acceptedAt'])
         && isValidInvitationId(data.invitationId)
         && isValidSessionId(data.lastSessionId)
         && data.acceptedAt is timestamp;
+    }
+
+    function isValidDatePlanResponse(data) {
+      return data.keys().hasAll([
+          'sessionId', 'invitationId', 'creatorUid', 'saidYes',
+          'selectedDate', 'selectedActivity', 'confirmationStatus',
+          'deviceType', 'respondedAt'
+        ])
+        && data.keys().hasOnly([
+          'sessionId', 'invitationId', 'creatorUid', 'saidYes',
+          'selectedDate', 'selectedActivity', 'confirmationStatus',
+          'deviceType', 'respondedAt'
+        ])
+        && isValidSessionId(data.sessionId)
+        && isValidInvitationId(data.invitationId)
+        && isValidUid(data.creatorUid)
+        && data.saidYes == true
+        && data.selectedDate is string && data.selectedDate.size() >= 4 && data.selectedDate.size() <= 32
+        && data.selectedActivity is string && data.selectedActivity.size() >= 1 && data.selectedActivity.size() <= 60
+        && data.confirmationStatus == 'CONFIRMED'
+        && isValidDeviceType(data.deviceType)
+        && data.respondedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'photoURL',
+          'deviceType', 'platform', 'isBlocked', 'createdAt', 'lastActiveAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL',
+          'deviceType', 'platform', 'isBlocked', 'createdAt', 'lastActiveAt'
+        ])
+        && isValidUid(data.uid)
+        && data.displayName is string && data.displayName.size() <= 80
+        && data.email is string && data.email.size() <= 160
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && isValidDeviceType(data.deviceType)
+        && data.platform is string && data.platform.size() <= 40
+        && data.isBlocked is bool
+        && data.createdAt is timestamp
+        && data.lastActiveAt is timestamp;
+    }
+
+    function isValidMediaGalleryItem(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'caption', 'category', 'url',
+          'storagePath', 'isAnimated', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'caption', 'category', 'url',
+          'storagePath', 'isAnimated', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.caption is string && data.caption.size() <= 140
+        && isValidMediaCategory(data.category)
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 500
+        && data.storagePath is string && data.storagePath.size() <= 240
+        && data.isAnimated is bool
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomTheme(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'vibe', 'bgColorFrom', 'bgColorTo',
+          'accentColor', 'isDark', 'disableAnimations', 'backgroundUrl',
+          'enabled', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'vibe', 'bgColorFrom', 'bgColorTo',
+          'accentColor', 'isDark', 'disableAnimations', 'backgroundUrl',
+          'enabled', 'updatedAt'
+        ])
+        && isValidThemeId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.vibe is string && data.vibe.size() <= 100
+        && isHexColor(data.bgColorFrom)
+        && isHexColor(data.bgColorTo)
+        && isHexColor(data.accentColor)
+        && data.isDark is bool
+        && data.disableAnimations is bool
+        && data.backgroundUrl is string && data.backgroundUrl.size() <= 500
+        && data.enabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAbuseReport(data) {
+      return data.keys().hasAll([
+          'id', 'targetType', 'targetId', 'reason', 'details',
+          'status', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'targetType', 'targetId', 'reason', 'details',
+          'status', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.targetType is string && data.targetType in ['invitation', 'user']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 64
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 80
+        && data.details is string && data.details.size() <= 600
+        && data.status is string && data.status in ['open', 'reviewed', 'resolved', 'dismissed']
+        && data.reviewedBy is string && data.reviewedBy.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportPayment(data) {
+      return data.keys().hasAll([
+          'id', 'merchantTransactionId', 'phonepeTransactionId', 'amountInr',
+          'supporterName', 'message', 'status', 'verifiedByServer',
+          'refundNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'merchantTransactionId', 'phonepeTransactionId', 'amountInr',
+          'supporterName', 'message', 'status', 'verifiedByServer',
+          'refundNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.merchantTransactionId)
+        && data.phonepeTransactionId is string && data.phonepeTransactionId.size() <= 80
+        && data.amountInr is int && data.amountInr >= 10 && data.amountInr <= 50000
+        && data.supporterName is string && data.supporterName.size() <= 60
+        && data.message is string && data.message.size() <= 280
+        && data.status is string && data.status in ['PENDING', 'SUCCESS', 'FAILED', 'REFUNDED']
+        && data.verifiedByServer is bool
+        && data.refundNote is string && data.refundNote.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserMembership(data) {
+      return data.keys().hasAll([
+          'uid', 'userEmail', 'userName', 'startsAtMs', 'expiresAtMs',
+          'lastAmountInr', 'totalPaidInr', 'renewalCount', 'lastTransactionId',
+          'verificationHash', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'userEmail', 'userName', 'startsAtMs', 'expiresAtMs',
+          'lastAmountInr', 'totalPaidInr', 'renewalCount', 'lastTransactionId',
+          'verificationHash', 'updatedAt'
+        ])
+        && isValidUid(data.uid)
+        && data.userEmail is string && data.userEmail.size() <= 160
+        && data.userName is string && data.userName.size() <= 80
+        && data.startsAtMs is int && data.startsAtMs >= 0
+        && data.expiresAtMs is int && data.expiresAtMs >= 0
+        && data.lastAmountInr is int && data.lastAmountInr >= 10 && data.lastAmountInr <= 50000
+        && data.totalPaidInr is int && data.totalPaidInr >= 10
+        && data.renewalCount is int && data.renewalCount >= 1
+        && isValidId(data.lastTransactionId)
+        && isSha256Hex(data.verificationHash)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMembershipPayment(data) {
+      return data.keys().hasAll([
+          'id', 'merchantTransactionId', 'phonepeTransactionId', 'uid',
+          'userEmail', 'userName', 'amountInr', 'status', 'verifiedByServer',
+          'membershipApplied', 'periodStartMs', 'periodEndMs',
+          'verificationHash', 'refundNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'merchantTransactionId', 'phonepeTransactionId', 'uid',
+          'userEmail', 'userName', 'amountInr', 'status', 'verifiedByServer',
+          'membershipApplied', 'periodStartMs', 'periodEndMs',
+          'verificationHash', 'refundNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.merchantTransactionId)
+        && data.phonepeTransactionId is string && data.phonepeTransactionId.size() <= 80
+        && isValidUid(data.uid)
+        && data.userEmail is string && data.userEmail.size() <= 160
+        && data.userName is string && data.userName.size() <= 80
+        && data.amountInr is int && data.amountInr >= 10 && data.amountInr <= 50000
+        && data.status is string && data.status in ['PENDING', 'SUCCESS', 'FAILED', 'REFUNDED']
+        && data.verifiedByServer is bool
+        && data.membershipApplied is bool
+        && data.periodStartMs is int && data.periodStartMs >= 0
+        && data.periodEndMs is int && data.periodEndMs >= 0
+        && data.verificationHash is string && (data.verificationHash == '' || isSha256Hex(data.verificationHash))
+        && data.refundNote is string && data.refundNote.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminActivityLog(data) {
+      return data.keys().hasAll([
+          'id', 'actionType', 'actorUid', 'actorEmail',
+          'targetType', 'targetId', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'actionType', 'actorUid', 'actorEmail',
+          'targetType', 'targetId', 'summary', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 60
+        && isValidUid(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() <= 160
+        && data.targetType is string && data.targetType.size() <= 40
+        && data.targetId is string && data.targetId.size() <= 80
+        && data.summary is string && data.summary.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWebsiteSettings(data) {
+      return data.keys().hasAll([
+          'siteName', 'tagline', 'logoUrl', 'maintenanceMode', 'maintenanceMessage',
+          'enableSupportWidget', 'enablePublicReports', 'enableGallery',
+          'defaultThemeId', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'siteName', 'tagline', 'logoUrl', 'maintenanceMode', 'maintenanceMessage',
+          'enableSupportWidget', 'enablePublicReports', 'enableGallery',
+          'defaultThemeId', 'updatedBy', 'updatedAt'
+        ])
+        && data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60
+        && data.tagline is string && data.tagline.size() <= 140
+        && data.logoUrl is string && data.logoUrl.size() <= 500
+        && data.maintenanceMode is bool
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() <= 260
+        && data.enableSupportWidget is bool
+        && data.enablePublicReports is bool
+        && data.enableGallery is bool
+        && isValidThemeId(data.defaultThemeId)
+        && data.updatedBy is string && data.updatedBy.size() <= 160
+        && data.updatedAt is timestamp;
     }
 
     // =========================================================
     // Collection 1: Public Question Cards (/invitations/{invitationId})
     // =========================================================
     match /invitations/{invitationId} {
-      // Single-document public read by unguessable ID (no secret message stored here)
       allow get: if isValidInvitationId(invitationId);
 
-      // Creator-only list query enforced strictly on resource.data
-      allow list: if isVerifiedUser()
-        && existing().creatorUid == request.auth.uid;
+      allow list: if isAdmin() || (
+        isVerifiedUser() && existing().creatorUid == request.auth.uid
+      );
 
       allow create: if isVerifiedUser()
+        && isNotBlockedCreator()
+        && (isAdmin() || hasActiveMembership(request.auth.uid))
         && isValidInvitationId(invitationId)
         && isValidInvitation(incoming())
         && incoming().id == invitationId
@@ -253,47 +474,47 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
-        && isValidInvitationId(invitationId)
+      allow update: if isValidInvitationId(invitationId)
         && isValidInvitation(incoming())
-        && existing().creatorUid == request.auth.uid
         && incoming().id == existing().id
         && incoming().creatorUid == existing().creatorUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action: Pause or Resume link
-          incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt']) ||
-          // Action: Edit invitation content and theme
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'question',
-            'yesText',
-            'noText',
-            'senderName',
-            'celebrationHeadline',
-            'themeId',
-            'templateId',
-            'bgColorFrom',
-            'bgColorTo',
-            'accentColor',
-            'emoji',
-            'mediaUrl',
-            'isActive',
-            'updatedAt'
-          ])
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt'])
+          ) || (
+            isVerifiedUser()
+            && isNotBlockedCreator()
+            && existing().creatorUid == request.auth.uid
+            && (
+              !(existing().isActive == false && incoming().isActive == true)
+              || hasActiveMembership(request.auth.uid)
+            )
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'question', 'yesText', 'noText', 'senderName', 'celebrationHeadline',
+                'themeId', 'templateId', 'bgColorFrom', 'bgColorTo', 'accentColor',
+                'emoji', 'mediaUrl', 'retroConfig', 'isActive', 'updatedAt'
+              ])
+            )
+          )
         );
 
-      allow delete: if isVerifiedUser()
-        && isValidInvitationId(invitationId)
-        && existing().creatorUid == request.auth.uid;
+      allow delete: if isValidInvitationId(invitationId) && (
+        isAdmin() || (
+          isVerifiedUser() && existing().creatorUid == request.auth.uid
+        )
+      );
 
-      // =========================================================
       // Subcollection 2: Isolated Secret Vault (/secret/{docId})
-      // =========================================================
       match /secret/{docId} {
         allow get: if isValidInvitationId(invitationId)
           && docId == 'reveal'
           && (
+            isAdmin() ||
             isInvitationOwner(invitationId) ||
             (
               isInvitationActive(invitationId)
@@ -303,8 +524,8 @@ service cloud.firestore {
 
         allow list: if false;
 
-        // Atomic batch creation verified via getAfter on parent invitation
         allow create: if isVerifiedUser()
+          && isNotBlockedCreator()
           && isValidInvitationId(invitationId)
           && docId == 'reveal'
           && isValidInvitationSecret(incoming())
@@ -315,6 +536,7 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/invitations/$(invitationId)).data.creatorUid == request.auth.uid;
 
         allow update: if isVerifiedUser()
+          && isNotBlockedCreator()
           && isValidInvitationId(invitationId)
           && docId == 'reveal'
           && isValidInvitationSecret(incoming())
@@ -325,25 +547,19 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['secretMessage', 'updatedAt'])
           && isInvitationOwner(invitationId);
 
-        allow delete: if isVerifiedUser()
-          && isValidInvitationId(invitationId)
+        allow delete: if isValidInvitationId(invitationId)
           && docId == 'reveal'
-          && isInvitationOwner(invitationId);
+          && (isAdmin() || isInvitationOwner(invitationId));
       }
 
-      // =========================================================
-      // Subcollection 3: Private Creator Analytics (/sessions/{sessionId})
-      // =========================================================
+      // Subcollection 3: Private Creator & Admin Analytics (/sessions/{sessionId})
       match /sessions/{sessionId} {
-        allow get: if isVerifiedUser()
-          && isValidInvitationId(invitationId)
+        allow get: if isValidInvitationId(invitationId)
           && isValidSessionId(sessionId)
-          && isInvitationOwner(invitationId);
+          && (isAdmin() || isInvitationOwner(invitationId));
 
-        allow list: if isVerifiedUser()
-          && isInvitationOwner(invitationId);
+        allow list: if isAdmin() || isInvitationOwner(invitationId);
 
-        // Receivers do not need to log in to record visits or YES confirmations
         allow create: if isValidInvitationId(invitationId)
           && isValidSessionId(sessionId)
           && isValidInvitationSession(incoming())
@@ -357,7 +573,6 @@ service cloud.firestore {
           )
           && isInvitationActive(invitationId);
 
-        // Terminal State Locking: once saidYes is true, no further updates are permitted
         allow update: if isValidInvitationId(invitationId)
           && isValidSessionId(sessionId)
           && isValidInvitationSession(incoming())
@@ -368,14 +583,12 @@ service cloud.firestore {
           && incoming().deviceType == existing().deviceType
           && incoming().updatedAt == request.time
           && (
-            // Action: Increment NO escape attempts count
             (
               incoming().saidYes == false
               && incoming().yesAt == null
               && incoming().noAttempts > existing().noAttempts
               && incoming().diff(existing()).affectedKeys().hasOnly(['noAttempts', 'updatedAt'])
             ) ||
-            // Action: Commit final YES confirmation
             (
               incoming().saidYes == true
               && incoming().yesAt == request.time
@@ -385,25 +598,19 @@ service cloud.firestore {
           )
           && isInvitationActive(invitationId);
 
-        allow delete: if isVerifiedUser()
-          && isValidInvitationId(invitationId)
+        allow delete: if isValidInvitationId(invitationId)
           && isValidSessionId(sessionId)
-          && isInvitationOwner(invitationId);
+          && (isAdmin() || isInvitationOwner(invitationId));
       }
 
-      // =========================================================
       // Subcollection 4: Atomic YES Acceptance Receipt (/acceptances/{docId})
-      // =========================================================
       match /acceptances/{docId} {
-        allow get: if isVerifiedUser()
-          && isValidInvitationId(invitationId)
+        allow get: if isValidInvitationId(invitationId)
           && isValidId(docId)
-          && isInvitationOwner(invitationId);
+          && (isAdmin() || isInvitationOwner(invitationId));
 
-        allow list: if isVerifiedUser()
-          && isInvitationOwner(invitationId);
+        allow list: if isAdmin() || isInvitationOwner(invitationId);
 
-        // Atomicity Guarantee: unlock receipt can only be written in the same batch as a saidYes==true session
         allow create: if isValidInvitationId(invitationId)
           && docId == 'unlocked'
           && isValidInvitationAcceptance(incoming())
@@ -423,11 +630,333 @@ service cloud.firestore {
           && existsAfter(/databases/$(database)/documents/invitations/$(invitationId)/sessions/$(incoming().lastSessionId))
           && getAfter(/databases/$(database)/documents/invitations/$(invitationId)/sessions/$(incoming().lastSessionId)).data.saidYes == true;
 
-        allow delete: if isVerifiedUser()
-          && isValidInvitationId(invitationId)
+        allow delete: if isValidInvitationId(invitationId)
           && isValidId(docId)
-          && isInvitationOwner(invitationId);
+          && (isAdmin() || isInvitationOwner(invitationId));
       }
+
+      // Subcollection 5: Confirmed Retro Pixel Date Plan Responses (/dateResponses/{sessionId})
+      match /dateResponses/{sessionId} {
+        allow get: if isValidInvitationId(invitationId)
+          && isValidSessionId(sessionId)
+          && (isAdmin() || isInvitationOwner(invitationId));
+
+        allow list: if isAdmin() || isInvitationOwner(invitationId);
+
+        allow create: if isValidInvitationId(invitationId)
+          && isValidSessionId(sessionId)
+          && isValidDatePlanResponse(incoming())
+          && incoming().sessionId == sessionId
+          && incoming().invitationId == invitationId
+          && incoming().respondedAt == request.time
+          && isInvitationActive(invitationId)
+          && incoming().creatorUid == get(/databases/$(database)/documents/invitations/$(invitationId)).data.creatorUid
+          && exists(/databases/$(database)/documents/invitations/$(invitationId)/acceptances/unlocked);
+
+        allow update: if false;
+
+        allow delete: if isValidInvitationId(invitationId)
+          && isValidSessionId(sessionId)
+          && (isAdmin() || isInvitationOwner(invitationId));
+      }
+    }
+
+    // =========================================================
+    // Collection 2: Creator User Profiles (/users/{uid})
+    // =========================================================
+    match /users/{uid} {
+      allow get: if isValidUid(uid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == uid));
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == uid
+        && incoming().isBlocked == false
+        && incoming().createdAt == request.time
+        && incoming().lastActiveAt == request.time;
+
+      allow update: if isValidUid(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastActiveAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isBlocked', 'lastActiveAt'])
+          ) || (
+            isVerifiedUser()
+            && request.auth.uid == uid
+            && incoming().isBlocked == existing().isBlocked
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'deviceType', 'platform', 'lastActiveAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // =========================================================
+    // Collection 3: Admin Gallery Media (/mediaGallery/{mediaId})
+    // =========================================================
+    match /mediaGallery/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if true;
+
+      allow create: if isAdmin()
+        && isValidId(mediaId)
+        && isValidMediaGalleryItem(incoming())
+        && incoming().id == mediaId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(mediaId)
+        && isValidMediaGalleryItem(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(mediaId);
+    }
+
+    // =========================================================
+    // Collection 4: Admin Custom Themes (/themes/{themeId})
+    // =========================================================
+    match /themes/{themeId} {
+      allow get: if isValidThemeId(themeId);
+      allow list: if true;
+
+      allow create: if isAdmin()
+        && isValidThemeId(themeId)
+        && isValidCustomTheme(incoming())
+        && incoming().id == themeId
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidThemeId(themeId)
+        && isValidCustomTheme(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidThemeId(themeId);
+    }
+
+    // =========================================================
+    // Collection 5: Abuse Reports (/reports/{reportId})
+    // =========================================================
+    match /reports/{reportId} {
+      allow get: if isAdmin() && isValidId(reportId);
+      allow list: if isAdmin();
+
+      // Any visitor may submit a validated open report
+      allow create: if isValidId(reportId)
+        && isValidAbuseReport(incoming())
+        && incoming().id == reportId
+        && incoming().status == 'open'
+        && incoming().reviewedBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidAbuseReport(incoming())
+        && incoming().id == existing().id
+        && incoming().targetType == existing().targetType
+        && incoming().targetId == existing().targetId
+        && incoming().reason == existing().reason
+        && incoming().details == existing().details
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // =========================================================
+    // Collection 6: Voluntary Support Payments (/supportPayments/{txnId})
+    // =========================================================
+    match /supportPayments/{txnId} {
+      // Never publicly readable — strictly Admin-only read/list/update
+      allow get: if isAdmin() && isValidId(txnId);
+      allow list: if isAdmin();
+
+      // Clients may only log an initial unverified PENDING payment intent
+      allow create: if isValidId(txnId)
+        && isValidSupportPayment(incoming())
+        && incoming().id == txnId
+        && incoming().merchantTransactionId == txnId
+        && incoming().phonepeTransactionId == ''
+        && incoming().status == 'PENDING'
+        && incoming().verifiedByServer == false
+        && incoming().refundNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(txnId)
+        && isValidSupportPayment(incoming())
+        && incoming().id == existing().id
+        && incoming().merchantTransactionId == existing().merchantTransactionId
+        && incoming().amountInr == existing().amountInr
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'phonepeTransactionId', 'verifiedByServer', 'refundNote', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(txnId);
+    }
+
+    // =========================================================
+    // Collection 7: Immutable Admin Audit Logs (/adminActivityLogs/{logId})
+    // =========================================================
+    match /adminActivityLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAdminActivityLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // =========================================================
+    // Collection 8: Global Website Settings (/websiteSettings/{docId})
+    // =========================================================
+    match /websiteSettings/{docId} {
+      allow get: if docId == 'global';
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && docId == 'global'
+        && isValidWebsiteSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && docId == 'global'
+        && isValidWebsiteSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // =========================================================
+    // Collection 9: Admin Allowlist Documents (/admins/{uid})
+    // =========================================================
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && request.auth.uid == uid;
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // =========================================================
+    // Collection 10: 7-Day Memberships (/memberships/{uid})
+    // =========================================================
+    match /memberships/{uid} {
+      allow get: if isValidUid(uid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == uid));
+      allow list: if isAdmin();
+
+      allow create: if isValidUid(uid)
+        && isValidUserMembership(incoming())
+        && incoming().uid == uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isVerifiedUser()
+            && request.auth.uid == uid
+            && incoming().expiresAtMs > incoming().startsAtMs
+          )
+        );
+
+      allow update: if isValidUid(uid)
+        && isValidUserMembership(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isVerifiedUser()
+            && request.auth.uid == uid
+            && incoming().expiresAtMs >= existing().expiresAtMs
+            && incoming().totalPaidInr >= existing().totalPaidInr
+            && incoming().renewalCount >= existing().renewalCount
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // =========================================================
+    // Collection 11: Membership Payments (/membershipPayments/{txnId})
+    // =========================================================
+    match /membershipPayments/{txnId} {
+      allow get: if isValidId(txnId) && (
+        isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+
+      allow create: if isValidId(txnId)
+        && isValidMembershipPayment(incoming())
+        && incoming().id == txnId
+        && incoming().merchantTransactionId == txnId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isVerifiedUser()
+            && incoming().uid == request.auth.uid
+            && incoming().refundNote == ''
+            && (
+              (
+                incoming().status == 'PENDING'
+                && incoming().verifiedByServer == false
+                && incoming().membershipApplied == false
+                && incoming().verificationHash == ''
+              ) || (
+                incoming().verifiedByServer == true
+                && isSha256Hex(incoming().verificationHash)
+              )
+            )
+          )
+        );
+
+      allow update: if isValidId(txnId)
+        && isValidMembershipPayment(incoming())
+        && incoming().id == existing().id
+        && incoming().merchantTransactionId == existing().merchantTransactionId
+        && incoming().uid == existing().uid
+        && incoming().amountInr == existing().amountInr
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'phonepeTransactionId', 'verifiedByServer', 'membershipApplied',
+              'periodStartMs', 'periodEndMs', 'verificationHash', 'refundNote', 'updatedAt'
+            ])
+          ) || (
+            isVerifiedUser()
+            && existing().uid == request.auth.uid
+            && existing().status == 'PENDING'
+            && incoming().refundNote == existing().refundNote
+            && isSha256Hex(incoming().verificationHash)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'phonepeTransactionId', 'verifiedByServer', 'membershipApplied',
+              'periodStartMs', 'periodEndMs', 'verificationHash', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(txnId);
     }
   }
 }
